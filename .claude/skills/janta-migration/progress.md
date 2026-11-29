@@ -110,9 +110,15 @@ FIRE onboarding = finance → assets → loan → insurance → goals (personal 
 ## JN onboarding import — status
 
 - Ported: `features/onboarding/{data,domain}` (32 files), `features/core/domain/models/OnboardingStage.kt`,
-  `AuthPrefs.{set,get}OnboardingStage` + `advanceOnboardingStage` (Velvet class, additive), `onboardingModule`.
+  `onboardingModule`. (2026-11-27: the local stage cache — `AuthPrefs.{set,get,advance}OnboardingStage` and the
+  repo's `persistStage` — was removed; the stage comes only from the server via `OnboardingStageLoader`, like JN.)
 - Wired 2026-11-05 (interim MainAppFlow routing removed). See "Login feature + base navigation".
 - UI ported (2026-11, by user): 16 screens + 12 VMs under `features/onboarding/ui/**`, OTP UI (`features/core/ui/otp`).
+  - 2026-11-27: `BasicDetailsScreen` had a duplicated Name field in place of JN's DOB `TitledDateField`
+    (picker could never open) — restored to match JN. `BasicDetailsViewModel` already matched JN, unchanged.
+  - 2026-11-27 (both apps, same edit): PAN status `NAME_MISMATCH` / `DOB_MISMATCH` → snackbar with the
+    server message + `PanVerificationEffect.NavigateToBasicDetails` (basic details left as the only
+    screen in the onboarding graph). Other PAN-status codes still just show the message.
 - Remaining: JN `OnboardingNavigation` graph (514 lines) + `Route.OnboardingGraph(stage)`,
   OTP UI (`features/core/ui/otp`), shared composables (`TitledAppTextField`, `AppDatePicker`, `DropDownSelector`,
   `AgreementCheckBoxCard`, `InfoNoteCard`, `AppBackButton`), image picker sheet, external-app (UPI) launcher, location.

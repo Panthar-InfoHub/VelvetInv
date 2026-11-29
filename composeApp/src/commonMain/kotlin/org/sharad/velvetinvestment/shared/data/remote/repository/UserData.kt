@@ -2,6 +2,7 @@ package org.sharad.velvetinvestment.shared.data.remote.repository
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
+import io.ktor.client.request.parameter
 import org.sharad.velvetinvestment.utils.networking.ErrorDomain
 import org.sharad.velvetinvestment.utils.networking.NetworkResponse
 import org.sharad.velvetinvestment.utils.networking.getUrl
@@ -16,9 +17,9 @@ class UserDataRepoImpl(
 ): UserDataRepo {
     override suspend fun getUserData(): NetworkResponse<UserDataDomain, ErrorDomain> {
         val response= safeRequest<UserDataDto> {
-            client.get(
-                getUrl("/user/")
-            )
+            client.get(getUrl("/user/")) {
+                parameter("is_velvet", true)
+            }
         }
         return when(response){
             is NetworkResponse.Error -> {

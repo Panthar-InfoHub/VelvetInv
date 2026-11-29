@@ -54,7 +54,7 @@ fun TitledDateField(
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.dp4)) {
                 Text(
                     title,
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.labelSmall,
                     color = Color(0xff434843)
                 )
                 if (mandatory) Text("*", color = MaterialTheme.colorScheme.error)

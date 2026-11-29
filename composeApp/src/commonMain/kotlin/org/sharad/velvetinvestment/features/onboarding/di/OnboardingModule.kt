@@ -41,7 +41,7 @@ import org.sharad.velvetinvestment.features.onboarding.domain.usecases.SubmitBas
  * JN's `ViewModelModules.kt`.
  */
 val onboardingModule = module {
-    single<OnboardingRepo> { OnboardingRepoImpl(get(), get()) }
+    single<OnboardingRepo> { OnboardingRepoImpl(get()) }
 
     factory { RequestEmailOtpUseCase(get()) }
     factory { VerifyEmailOtpUseCase(get()) }

@@ -2,6 +2,7 @@ package org.sharad.velvetinvestment.shared.data.remote.model.userdata
 
 import kotlinx.serialization.Serializable
 import org.sharad.velvetinvestment.features.goals.data.remote.model.usergoal.UserGoalHoldingDto
+import org.sharad.velvetinvestment.features.goals.data.remote.model.usergoal.UserGoalRetirementDetailsDto
 
 /**
  * One row of `GET /user-goal/` — and the same shape `GET /user/` embeds under `user_goals` and
@@ -54,6 +55,9 @@ data class UserGoal(
 
     /** The holdings mapped to this goal; only `GET /user-goal/{id}` carries them. */
     val holdings: List<UserGoalHoldingDto> = emptyList(),
+
+    /** Retirement (type 7) only; `null` for every other goal type. */
+    val retirement_details: UserGoalRetirementDetailsDto? = null,
 
     val total_holdings_value: Double? = null,
     val total_invested_amount: Double? = null,

@@ -13,9 +13,18 @@ data class PANVerificationError(
     val isKycInitiateRequired: Boolean
         get() = type == KYC_NEW_REQUIRED || type == KYC_MODIFY_REQUIRED
 
+    /**
+     * The name ([NAME_MISMATCH]) or date of birth ([DOB_MISMATCH]) entered on basic details does
+     * not match the PAN records, so the user is sent back there to correct it.
+     */
+    val isBasicDetailsMismatch: Boolean
+        get() = type == NAME_MISMATCH || type == DOB_MISMATCH
+
     companion object {
         const val KYC_NEW_REQUIRED = "READINESS_KYC_NEW_REQUIRED"
         const val KYC_MODIFY_REQUIRED = "READINESS_KYC_MODIFY_REQUIRED"
+        const val NAME_MISMATCH = "NAME_MISMATCH"
+        const val DOB_MISMATCH = "DOB_MISMATCH"
         const val UNKNOWN = "UNKNOWN"
     }
 }

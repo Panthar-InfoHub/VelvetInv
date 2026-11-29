@@ -115,20 +115,12 @@ fun BasicDetailsScreen(
             }
 
             item {
-                TitledAppTextField(
-                    title = "Name (as per PAN)",
-                    value = state.name,
-                    onValueChange = { handleEvent(BasicDetailsEvent.OnNameChange(it.toUpperCase(Locale.current))) },
-                    placeholder = "",
-                    mandatory = true,
-                    keyboardType = KeyboardType.Text,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Words,
-                        imeAction = ImeAction.Next
-                    ),
-                    // The date of birth is a picker, so Next closes the keyboard and points at it.
-                    keyboardActions = KeyboardActions(onNext = { form.highlight(DOB_FIELD) }),
-                    modifier = Modifier.formField(form)
+                TitledDateField(
+                    title = "Date of Birth (as per PAN)",
+                    value = state.displayDob,
+                    onClick = { showDatePicker = true },
+                    placeholder = "DD-MM-YYYY",
+                    highlighted = form.isHighlighted(DOB_FIELD)
                 )
             }
 

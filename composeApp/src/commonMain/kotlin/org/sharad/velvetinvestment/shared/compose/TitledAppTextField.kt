@@ -125,7 +125,7 @@ fun TitledAppTextField(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     title,
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.labelSmall,
                     color = Color(0xff434843)
                 )
                 if (mandatory) Text("*", color = MaterialTheme.colorScheme.error)

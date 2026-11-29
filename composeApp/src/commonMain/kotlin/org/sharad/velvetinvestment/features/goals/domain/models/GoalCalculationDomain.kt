@@ -37,5 +37,11 @@ data class RetirementProjection(
     val fvExistingSavings: Double,
     val remainingCorpusToBuild: Double,
     val totalMonthlySip: Double,
-    val additionalLumpsumToday: Double
+    val additionalLumpsumToday: Double,
+    /** Today's monthly expense the user entered; carried by a saved goal only. */
+    val monthlyLifestyleExpense: Double? = null,
+    /** The rates the projection used, as fractions (0.1 is 10%). */
+    val preRetirementReturn: Double? = null,
+    val postRetirementReturn: Double? = null,
+    val inflationBeforeRetirement: Double? = null
 )

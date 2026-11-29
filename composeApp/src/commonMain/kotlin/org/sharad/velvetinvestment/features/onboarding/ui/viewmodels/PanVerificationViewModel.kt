@@ -42,6 +42,7 @@ sealed interface PanVerificationEvent {
 sealed interface PanVerificationEffect {
     data object PanVerified : PanVerificationEffect
     data object NavigateToKycInitiate : PanVerificationEffect
+    data object NavigateToBasicDetails : PanVerificationEffect
     data object OpenTermsUrl : PanVerificationEffect
     data object OpenPrivacyUrl : PanVerificationEffect
     data object OpenReadMoreUrl : PanVerificationEffect
@@ -114,10 +115,17 @@ class PanVerificationViewModel(
 
             is NetworkResponse.Error -> {
                 setLoading(false)
-                if (statusResult.error.isKycInitiateRequired) {
-                    sendEffect(PanVerificationEffect.NavigateToKycInitiate)
-                } else {
-                    SnackBarController.showError(statusResult.error.message)
+                val error = statusResult.error
+                when {
+                    error.isKycInitiateRequired ->
+                        sendEffect(PanVerificationEffect.NavigateToKycInitiate)
+
+                    error.isBasicDetailsMismatch -> {
+                        SnackBarController.showError(error.message)
+                        sendEffect(PanVerificationEffect.NavigateToBasicDetails)
+                    }
+
+                    else -> SnackBarController.showError(error.message)
                 }
             }
         }

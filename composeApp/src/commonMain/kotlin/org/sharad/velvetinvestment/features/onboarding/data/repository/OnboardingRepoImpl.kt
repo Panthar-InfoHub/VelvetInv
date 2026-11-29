@@ -14,7 +14,6 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.CancellationException
-import org.sharad.velvetinvestment.features.core.domain.models.OnboardingStage
 import org.sharad.velvetinvestment.utils.networking.ErrorDomain
 import org.sharad.velvetinvestment.utils.networking.ErrorType
 import org.sharad.velvetinvestment.utils.networking.NetworkResponse
@@ -24,7 +23,6 @@ import org.sharad.velvetinvestment.utils.networking.toRequestFailure
 import org.sharad.velvetinvestment.utils.networking.getUrl
 import org.sharad.velvetinvestment.utils.networking.safeRequest
 import org.sharad.velvetinvestment.utils.networking.safeUnitRequest
-import org.sharad.velvetinvestment.utils.storage.AuthPrefs
 import org.sharad.velvetinvestment.features.onboarding.data.model.EmailOtpRequestBody
 import org.sharad.velvetinvestment.features.onboarding.data.model.EmailOtpVerifyBody
 import org.sharad.velvetinvestment.features.onboarding.data.model.EmailVerificationResponseDto
@@ -68,8 +66,7 @@ import org.sharad.velvetinvestment.features.onboarding.domain.model.ReversePenny
 import org.sharad.velvetinvestment.features.onboarding.domain.repository.OnboardingRepo
 
 class OnboardingRepoImpl(
-    private val client: HttpClient,
-    private val authPrefs: AuthPrefs
+    private val client: HttpClient
 ) : OnboardingRepo {
 
     override suspend fun submitBasicDetails(
@@ -87,11 +84,7 @@ class OnboardingRepoImpl(
             }
         }
         return when (response) {
-            is NetworkResponse.Success -> {
-                val status = response.data.toDomain()
-                persistStage(status.currentStage)
-                NetworkResponse.Success(status)
-            }
+            is NetworkResponse.Success -> NetworkResponse.Success(response.data.toDomain())
 
             is NetworkResponse.Error -> NetworkResponse.Error(response.error)
         }
@@ -123,11 +116,7 @@ class OnboardingRepoImpl(
             }
         }
         return when (response) {
-            is NetworkResponse.Success -> {
-                val status = response.data.toDomain()
-                persistStage(status.currentStage)
-                NetworkResponse.Success(status)
-            }
+            is NetworkResponse.Success -> NetworkResponse.Success(response.data.toDomain())
 
             is NetworkResponse.Error -> NetworkResponse.Error(response.error)
         }
@@ -165,11 +154,7 @@ class OnboardingRepoImpl(
             client.post(getUrl("/onboarding/kyc-form"))
         }
         return when (response) {
-            is NetworkResponse.Success -> {
-                val initiation = response.data.toDomain()
-                initiation.onboarding?.let { persistStage(it.currentStage) }
-                NetworkResponse.Success(initiation)
-            }
+            is NetworkResponse.Success -> NetworkResponse.Success(response.data.toDomain())
 
             is NetworkResponse.Error -> NetworkResponse.Error(response.error)
         }
@@ -195,9 +180,6 @@ class OnboardingRepoImpl(
         return if (response.status.value in 200..299) {
             try {
                 val responseDto = response.body<KycFormStatusResponseDto>()
-
-                persistStage(responseDto.data?.onboarding?.current_stage)
-
                 NetworkResponse.Success(
                     responseDto.toDomain()
                 )
@@ -267,9 +249,6 @@ class OnboardingRepoImpl(
                     )
                 )
             }
-        }
-        if (response is NetworkResponse.Success) {
-            persistStage(OnboardingStage.EmailVerification)
         }
         return when (response) {
             is NetworkResponse.Success -> NetworkResponse.Success(response.data.toDomain())
@@ -344,11 +323,7 @@ class OnboardingRepoImpl(
             }
         }
         return when (response) {
-            is NetworkResponse.Success -> {
-                val status = response.data.toDomain()
-                persistStage(status.currentStage)
-                NetworkResponse.Success(status)
-            }
+            is NetworkResponse.Success -> NetworkResponse.Success(response.data.toDomain())
 
             is NetworkResponse.Error -> NetworkResponse.Error(response.error)
         }
@@ -363,11 +338,7 @@ class OnboardingRepoImpl(
             }
         }
         return when (response) {
-            is NetworkResponse.Success -> {
-                val verification = response.data.toDomain()
-                persistStage(verification.onboarding?.currentStage)
-                NetworkResponse.Success(verification)
-            }
+            is NetworkResponse.Success -> NetworkResponse.Success(response.data.toDomain())
 
             is NetworkResponse.Error -> NetworkResponse.Error(response.error)
         }
@@ -444,28 +415,19 @@ class OnboardingRepoImpl(
     }
 
     override suspend fun skipNominees(): NetworkResponse<Unit, ErrorDomain> {
-        val response = safeUnitRequest {
+        return safeUnitRequest {
             client.post(getUrl("/onboarding/nominee")) {
                 setBody(SkipNomineeRequestBody(skip = true))
             }
         }
-        if (response is NetworkResponse.Success) {
-            persistStage(OnboardingStage.Completed)
-        }
-        return response
     }
 
-    /** The nominees are the last step of onboarding, so the flow is finished once they land. */
     private suspend fun postNominees(body: NomineeRequestBody): NetworkResponse<Unit, ErrorDomain> {
-        val response = safeUnitRequest {
+        return safeUnitRequest {
             client.post(getUrl("/onboarding/nominee")) {
                 setBody(body)
             }
         }
-        if (response is NetworkResponse.Success) {
-            persistStage(OnboardingStage.Completed)
-        }
-        return response
     }
 
     override suspend fun createMandate(
@@ -500,25 +462,6 @@ class OnboardingRepoImpl(
             is NetworkResponse.Success -> NetworkResponse.Success(response.data.toDomain())
             is NetworkResponse.Error -> NetworkResponse.Error(response.error)
         }
-    }
-
-    /**
-     * Keeps the locally remembered stage in step with the server's, so a restart resumes on the
-     * screen the user actually reached. Always stored as a resume point, so `KYC_VERIFICATION`
-     * — which has no screen of its own — never reaches storage. A missing or unknown stage is
-     * ignored: resolving it would fall back to the first step and restart the flow.
-     */
-    private fun persistStage(currentStage: String?) {
-        if (currentStage.isNullOrBlank() || OnboardingStage.fromId(currentStage) == null) return
-        persistStage(OnboardingStage.resumePoint(currentStage))
-    }
-
-    /**
-     * For the endpoints that answer with no body: the flow is linear from here, so the next screen
-     * is known client-side and a relaunch should not replay the step that just succeeded.
-     */
-    private fun persistStage(stage: OnboardingStage) {
-        authPrefs.advanceOnboardingStage(stage)
     }
 
     private fun Nominee.toBody() = NomineeBody(

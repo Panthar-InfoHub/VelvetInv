@@ -107,7 +107,7 @@ fun GoalProjectionCard(
                     modifier = Modifier.weight(1f)
                 )
                 ProjectionCell(
-                    label = "Monthly SIP",
+                    label = "Required Monthly SIP",
                     value = monthlySip.asRupees(),
                     valueColor = greenColor,
                     alignEnd = true,

@@ -171,6 +171,22 @@ fun OnboardingNavigation(
                                     launchSingleTop= true
                                 }
                             }
+                            // Name / DOB mismatch: basic details becomes the only screen in the
+                            // graph. Reuse it (keeping what was typed) when it is already there;
+                            // a resumed flow that started on PAN has none, so it is opened fresh.
+                            PanVerificationEffect.NavigateToBasicDetails -> {
+                                val onStack = runCatching {
+                                    navController.getBackStackEntry<Route.OnboardingBasicDetails>()
+                                }.isSuccess
+                                if (onStack) {
+                                    navController.popBackStack<Route.OnboardingBasicDetails>(inclusive = false)
+                                } else {
+                                    navController.navigate(Route.OnboardingBasicDetails) {
+                                        popUpTo(navController.graph.id) { inclusive = true }
+                                        launchSingleTop = true
+                                    }
+                                }
+                            }
                             PanVerificationEffect.OpenPrivacyUrl -> {}
                             PanVerificationEffect.OpenReadMoreUrl -> {}
                             PanVerificationEffect.OpenTermsUrl -> {}

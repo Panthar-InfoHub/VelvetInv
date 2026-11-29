@@ -50,6 +50,7 @@ import org.sharad.velvetinvestment.shared.compose.NextButtonFooter
 import org.sharad.velvetinvestment.shared.theme.Poppins
 import org.sharad.velvetinvestment.shared.theme.VelvetTheme
 import org.sharad.velvetinvestment.shared.theme.titlesStyle
+import org.sharad.velvetinvestment.utils.DateTimeUtils
 import org.sharad.velvetinvestment.utils.UiState
 import org.sharad.velvetinvestment.utils.withInterRupee
 import velvet.composeapp.generated.resources.Res
@@ -129,6 +130,12 @@ fun ProjectedImpactScreen(
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                             )
                         }
+                    }
+                    item {
+                        GoalAssumptionsCard(
+                            data = data,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
                     }
                 }
             }
@@ -274,22 +281,36 @@ private fun ProjectedImpactCard(
             }
         }
 
-        GoalProjectionCard(
-            title = data.goalTypeName,
-            isFixedCorpus = data.isFixedCorpus,
-            todaysCost = data.todaysCost,
-            futureValue = data.futureValue,
-            targetText = data.targetYear?.toString() ?: "${data.yearsRemaining} yrs",
-            monthlySip = data.monthlySip,
-            footer = {
-                // Same "current / target" pair as the goal cards on Home and Your Goals.
-                GoalProgress(
-                    saved = data.currentValue,
-                    target = data.progressTargetAmount,
-                    progressPercent = data.progressPercent
-                )
-            }
-        )
+        // Same "current / target" pair as the goal cards on Home and Your Goals.
+        val progressFooter: @Composable () -> Unit = {
+            GoalProgress(
+                saved = data.currentValue,
+                target = data.progressTargetAmount,
+                progressPercent = data.progressPercent
+            )
+        }
+
+        val retirement = data.retirement
+        if (retirement != null) {
+            // Retirement has no "today's cost" to show: it gets the create screen's own card.
+            RetirementProjectionCard(
+                title = data.goalTypeName,
+                projection = retirement,
+                retireYear = data.targetYear ?: (DateTimeUtils.getCurrentYear() + retirement.yearsToRetirement),
+                savedGoal = true,
+                footer = progressFooter
+            )
+        } else {
+            GoalProjectionCard(
+                title = data.goalTypeName,
+                isFixedCorpus = data.isFixedCorpus,
+                todaysCost = data.todaysCost,
+                futureValue = data.futureValue,
+                targetText = data.targetYear?.toString() ?: "${data.yearsRemaining} yrs",
+                monthlySip = data.monthlySip,
+                footer = progressFooter
+            )
+        }
     }
 }
 

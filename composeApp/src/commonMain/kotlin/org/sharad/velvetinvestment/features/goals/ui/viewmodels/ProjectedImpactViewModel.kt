@@ -15,6 +15,7 @@ import org.sharad.velvetinvestment.utils.UiState
 import org.sharad.velvetinvestment.utils.AppEventsController
 import org.sharad.velvetinvestment.features.goals.domain.models.GoalDomain
 import org.sharad.velvetinvestment.features.goals.domain.models.GoalHoldingDomain
+import org.sharad.velvetinvestment.features.goals.domain.models.RetirementProjection
 import org.sharad.velvetinvestment.features.goals.domain.repository.GoalsRepository
 
 /**
@@ -47,7 +48,12 @@ data class ProjectedImpactUiData(
     val increasedBy: Double,
     /** True for "Build My Savings", where the target was named rather than inflated. */
     val isFixedCorpus: Boolean,
-    val holdings: List<GoalHoldingDomain>
+    val holdings: List<GoalHoldingDomain>,
+    /** The rates the goal was sized with, as fractions (0.06 is 6%); for the assumptions card. */
+    val inflationRate: Double? = null,
+    val expectedReturnRate: Double? = null,
+    /** Set only for a retirement goal, which is shown with its own projection card. */
+    val retirement: RetirementProjection? = null
 )
 
 sealed interface ProjectedImpactEvent {
@@ -153,7 +159,10 @@ fun GoalDomain.toUiData(): ProjectedImpactUiData = ProjectedImpactUiData(
     feasibilityScore = feasibilityScore(),
     increasedBy = (futureTargetAmount - baseAmount).coerceAtLeast(0.0),
     isFixedCorpus = goalType?.usesTargetAmount == true,
-    holdings = holdings
+    holdings = holdings,
+    inflationRate = inflationRate,
+    expectedReturnRate = expectedReturnRate,
+    retirement = retirement
 )
 
 /**

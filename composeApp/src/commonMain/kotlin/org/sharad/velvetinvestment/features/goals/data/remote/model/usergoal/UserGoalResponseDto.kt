@@ -61,3 +61,27 @@ data class UserGoalMfProductDto(
     val latest_nav: String? = null,
     val latest_nav_date: String? = null
 )
+
+/**
+ * A retirement goal's own projection, as `GET /user-goal/{id}` returns it under
+ * `retirement_details` (`null` for other goal types). Unlike the goal's top-level money fields,
+ * these arrive as JSON numbers. Only the fields the app reads are declared.
+ */
+@Serializable
+data class UserGoalRetirementDetailsDto(
+    val current_age: Int? = null,
+    val retirement_age: Int? = null,
+    val plan_until_age: Int? = null,
+    val retirement_date: String? = null,
+    val monthly_lifestyle_expense: Double? = null,
+    /** Rates as fractions: 0.1 is 10%. */
+    val pre_retirement_return: Double? = null,
+    val post_retirement_return: Double? = null,
+    val inflation_before_retirement: Double? = null,
+    val monthly_cost_at_retirement: Double? = null,
+    val target_retirement_corpus: Double? = null,
+    val fv_existing_savings: Double? = null,
+    val remaining_corpus_to_build: Double? = null,
+    val total_monthly_sip: Double? = null,
+    val additional_lumpsum_today: Double? = null
+)

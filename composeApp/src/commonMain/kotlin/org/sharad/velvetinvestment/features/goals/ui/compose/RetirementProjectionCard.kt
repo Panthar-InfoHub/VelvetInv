@@ -39,7 +39,18 @@ fun RetirementProjectionCard(
     title: String,
     projection: RetirementProjection,
     modifier: Modifier = Modifier,
-    projecting: Boolean = false
+    projecting: Boolean = false,
+    /**
+     * The year retirement starts. A saved goal passes its own `target_date` year; the create
+     * preview has no date yet, so it counts the years on from today.
+     */
+    retireYear: Int = DateTimeUtils.getCurrentYear() + projection.yearsToRetirement,
+    /**
+     * A saved goal's layout: leads with today's monthly expense rather than its inflated cost,
+     * and drops the savings / still-to-build row.
+     */
+    savedGoal: Boolean = false,
+    footer: @Composable () -> Unit = {}
 ) {
     Box(
         modifier = modifier
@@ -71,9 +82,12 @@ fun RetirementProjectionCard(
             }
 
             Row(modifier = Modifier.fillMaxWidth()) {
+                val monthlyExpense = projection.monthlyLifestyleExpense
                 ProjectionCell(
-                    label = "Monthly Cost at Retirement",
-                    value = projection.monthlyCostAtRetirement.asRupees(),
+                    label = if (savedGoal && monthlyExpense != null) "Monthly Expense"
+                        else "Monthly Cost at Retirement",
+                    value = (if (savedGoal && monthlyExpense != null) monthlyExpense
+                        else projection.monthlyCostAtRetirement).asRupees(),
                     valueColor = Color.Black,
                     modifier = Modifier.weight(1f)
                 )
@@ -89,13 +103,12 @@ fun RetirementProjectionCard(
             Row(modifier = Modifier.fillMaxWidth()) {
                 ProjectionCell(
                     label = "Retire In",
-                    value = "${DateTimeUtils.getCurrentYear() + projection.yearsToRetirement}" +
-                        " (Age ${projection.retirementAge})",
+                    value = "$retireYear (Age ${projection.retirementAge})",
                     valueColor = redColor,
                     modifier = Modifier.weight(1f)
                 )
                 ProjectionCell(
-                    label = "Monthly SIP",
+                    label = "Required Monthly SIP",
                     value = projection.totalMonthlySip.asRupees(),
                     valueColor = greenColor,
                     alignEnd = true,
@@ -103,7 +116,7 @@ fun RetirementProjectionCard(
                 )
             }
 
-            Row(modifier = Modifier.fillMaxWidth()) {
+            if (!savedGoal) Row(modifier = Modifier.fillMaxWidth()) {
                 ProjectionCell(
                     label = "Savings Grow To",
                     value = projection.fvExistingSavings.asRupees(),
@@ -118,6 +131,8 @@ fun RetirementProjectionCard(
                     modifier = Modifier.weight(1f)
                 )
             }
+
+            footer()
         }
     }
 }

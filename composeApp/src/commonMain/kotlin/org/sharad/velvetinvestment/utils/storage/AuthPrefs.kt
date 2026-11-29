@@ -1,6 +1,5 @@
 package org.sharad.velvetinvestment.utils.storage
 
-import org.sharad.velvetinvestment.features.core.domain.models.OnboardingStage
 
 class AuthPrefs(
     private val prefs: SharedPreference
@@ -14,7 +13,7 @@ class AuthPrefs(
 
         private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
         private const val KEY_ONBOARDING_STEP = "onboarding_step"
-        /** The Janta Nivesh KYC onboarding stage (an [OnboardingStage] id). */
+        /** Legacy: the KYC onboarding stage was cached here; only removed on logout now. */
         private const val KEY_ONBOARDING_STAGE = "onboarding_stage"
 
         private const val KEY_USER_PHONE_NUMBER = "user_phone_number"
@@ -73,26 +72,6 @@ class AuthPrefs(
         return prefs.getInt(KEY_ONBOARDING_STEP) ?: 0
     }
 
-    /** The server's KYC onboarding stage, written by login and by each step that succeeds. */
-    fun setOnboardingStage(stage: String) {
-        prefs.setString(KEY_ONBOARDING_STAGE, stage)
-    }
-
-    fun getOnboardingStage(): String? {
-        return prefs.getString(KEY_ONBOARDING_STAGE)
-    }
-
-    /**
-     * Records [stage] as reached, but never moves the stored stage backwards: a step re-done after
-     * a later one succeeded must not send a relaunch back to it. (Ported from Janta Nivesh.)
-     */
-    fun advanceOnboardingStage(stage: OnboardingStage) {
-        val stages = OnboardingStage.entries
-        val current = getOnboardingStage()?.let { OnboardingStage.fromId(it) }
-        if (current != null && stages.indexOf(stage) < stages.indexOf(current)) return
-        setOnboardingStage(stage.id)
-    }
-
     fun setPhoneNumber(phoneNumber: String) {
         prefs.setString(KEY_USER_PHONE_NUMBER, phoneNumber)
     }
@@ -146,6 +125,7 @@ class AuthPrefs(
         prefs.remove(KEY_LOGIN_STATUS)
         prefs.remove(KEY_ONBOARDING_COMPLETED)
         prefs.remove(KEY_ONBOARDING_STEP)
+        // No longer written (the stage is always read from the server); cleared for old installs.
         prefs.remove(KEY_ONBOARDING_STAGE)
         prefs.remove(KEY_USER_PHONE_NUMBER)
     }

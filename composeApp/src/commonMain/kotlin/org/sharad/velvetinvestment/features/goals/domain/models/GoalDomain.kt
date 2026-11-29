@@ -51,7 +51,9 @@ data class GoalDomain(
      * What the goal is worth today (`total_current_value`): the first figure of a goal's
      * "current / target" line. 0 when the server sends none.
      */
-    val totalCurrentValue: Double = 0.0
+    val totalCurrentValue: Double = 0.0,
+    /** Set only for a retirement goal, from `retirement_details`. */
+    val retirement: RetirementProjection? = null
 ) {
     /**
      * The second figure of a goal's "current / target" line: the projected

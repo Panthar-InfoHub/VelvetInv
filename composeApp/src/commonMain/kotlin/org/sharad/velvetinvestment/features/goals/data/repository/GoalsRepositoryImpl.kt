@@ -73,7 +73,9 @@ class GoalsRepositoryImpl(
 
     override suspend fun getAllGoals(): NetworkResponse<List<GoalDomain>, ErrorDomain> {
         val response = safeRequest<UserGoalsListDto> {
-            client.get(getUrl("/user-goal/"))
+            client.get(getUrl("/user-goal/")) {
+                parameter("is_velvet", true)
+            }
         }
         return when (response) {
             is NetworkResponse.Error -> NetworkResponse.Error(response.error)

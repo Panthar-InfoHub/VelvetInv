@@ -80,9 +80,9 @@ class UserAuthenticationRepo(
 
     override suspend fun getUserData(): NetworkResponse<UserDataDto, ErrorDomain> {
         val response= safeRequest<UserDataDto> {
-            client.get(
-                getUrl("/user")
-            )
+            client.get(getUrl("/user")) {
+                parameter("is_velvet", true)
+            }
         }
         return  response
     }

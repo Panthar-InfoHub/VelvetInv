@@ -3,6 +3,7 @@ package org.sharad.velvetinvestment.features.goals.data.mapper
 import org.sharad.velvetinvestment.features.bottomNavigation.domain.models.GoalsSummaryDomain
 import org.sharad.velvetinvestment.shared.data.remote.model.userdata.UserGoal
 import org.sharad.velvetinvestment.features.goals.data.remote.model.usergoal.UserGoalHoldingDto
+import org.sharad.velvetinvestment.features.goals.data.remote.model.usergoal.UserGoalRetirementDetailsDto
 import org.sharad.velvetinvestment.features.goals.domain.models.GoalHoldingDomain
 import org.sharad.velvetinvestment.shared.domain.GoalType
 import org.sharad.velvetinvestment.features.goals.data.remote.model.calculate.GoalCalculationDto
@@ -50,8 +51,36 @@ fun UserGoal.toDomain(): GoalDomain = GoalDomain(
     holdings = holdings.map { it.toDomain() },
     totalHoldingsValue = total_holdings_value
         ?: holdings.sumOf { it.current_value.toAmount() ?: 0.0 },
-    totalCurrentValue = total_current_value ?: 0.0
+    totalCurrentValue = total_current_value ?: 0.0,
+    retirement = retirement_details?.toProjection(yearsRemaining = years_remaining)
 )
+
+/**
+ * A saved retirement goal's projection, in the same shape `/user-goal/calculate` gives the
+ * create screen, so both show it with [RetirementProjection]'s one card. `retirement_details`
+ * carries no `years_to_retirement`: the goal's own `years_remaining` is that figure, with the
+ * age gap as a fallback.
+ */
+private fun UserGoalRetirementDetailsDto.toProjection(yearsRemaining: Int?): RetirementProjection {
+    val currentAge = current_age ?: 0
+    val retirementAge = retirement_age ?: 0
+    return RetirementProjection(
+        currentAge = currentAge,
+        retirementAge = retirementAge,
+        planUntilAge = plan_until_age ?: 0,
+        yearsToRetirement = yearsRemaining ?: (retirementAge - currentAge).coerceAtLeast(0),
+        monthlyCostAtRetirement = monthly_cost_at_retirement ?: 0.0,
+        targetCorpus = target_retirement_corpus ?: 0.0,
+        fvExistingSavings = fv_existing_savings ?: 0.0,
+        remainingCorpusToBuild = remaining_corpus_to_build ?: 0.0,
+        totalMonthlySip = total_monthly_sip ?: 0.0,
+        additionalLumpsumToday = additional_lumpsum_today ?: 0.0,
+        monthlyLifestyleExpense = monthly_lifestyle_expense,
+        preRetirementReturn = pre_retirement_return,
+        postRetirementReturn = post_retirement_return,
+        inflationBeforeRetirement = inflation_before_retirement
+    )
+}
 
 /**
  * The scheme's own name beats the folio's shouted one (`INVESCO INDIA SMALL CAP FUND - REGULAR
@@ -144,7 +173,9 @@ private fun GoalCalculationDto.toRetirementDomain(): GoalCalculationDomain {
             fvExistingSavings = fv_existing_savings ?: 0.0,
             remainingCorpusToBuild = remaining_corpus_to_build ?: 0.0,
             totalMonthlySip = total_monthly_sip ?: 0.0,
-            additionalLumpsumToday = additional_lumpsum_today ?: 0.0
+            additionalLumpsumToday = additional_lumpsum_today ?: 0.0,
+            preRetirementReturn = pre_retirement_return_used,
+            inflationBeforeRetirement = inflation_before_used
         )
     )
 }
