@@ -100,8 +100,8 @@ android {
         applicationId = "org.sharad.velvetinvestment"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 23
-        versionName = "2.2"
+        versionCode = 24
+        versionName = "2.3"
     }
     packaging {
         resources {
