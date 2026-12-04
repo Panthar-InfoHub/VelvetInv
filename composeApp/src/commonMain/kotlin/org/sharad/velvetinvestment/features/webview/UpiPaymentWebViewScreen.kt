@@ -34,6 +34,14 @@ fun UpiPaymentWebViewScreen(
         config = config,
         onExitUrlReached = { url -> finish { currentOnExitUrlReached(url) } },
         onBackClick = { finish { currentOnBackClick() } },
+        // This page only exists to produce the UPI app link; once it has, the page is done. It is
+        // closed and the link handed back, so the caller opens the app and the user returns to
+        // the caller — not to a blank web view. Reporting "opened" keeps WebViewScreen from
+        // showing its own app-not-installed error; the caller reports that if it happens.
+        openExternalApp = { url ->
+            finish { currentOnAppLinkCaught(url) }
+            true
+        },
         modifier = modifier
     )
 }

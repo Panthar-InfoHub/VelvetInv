@@ -18,6 +18,7 @@ import org.sharad.velvetinvestment.features.onboarding.domain.model.PennyDropSta
 import org.sharad.velvetinvestment.features.onboarding.domain.model.PrefilledBankDetails
 import org.sharad.velvetinvestment.features.onboarding.domain.model.ReversePennyDropLinks
 import org.sharad.velvetinvestment.features.onboarding.domain.model.UpiApp
+import org.sharad.velvetinvestment.features.onboarding.domain.usecases.GetPennyDropStatusUseCase
 import org.sharad.velvetinvestment.features.onboarding.domain.usecases.GetPrefilledBankDetailsUseCase
 import org.sharad.velvetinvestment.features.onboarding.domain.usecases.GetReversePennyDropStatusUseCase
 import org.sharad.velvetinvestment.features.onboarding.domain.usecases.InitiateReversePennyDropUseCase
@@ -183,7 +184,8 @@ class VerifyBankAccountViewModel(
     private val submitPennyDrop: SubmitPennyDropUseCase,
     private val getPrefilledBankDetails: GetPrefilledBankDetailsUseCase,
     private val initiateReversePennyDrop: InitiateReversePennyDropUseCase,
-    private val getReversePennyDropStatus: GetReversePennyDropStatusUseCase
+    private val getReversePennyDropStatus: GetReversePennyDropStatusUseCase,
+    private val getPennyDropStatus: GetPennyDropStatusUseCase
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(VerifyBankAccountUiState())
     val uiState = _uiState.asStateFlow()
@@ -249,7 +251,6 @@ class VerifyBankAccountViewModel(
         _uiState.update { it.copy(step = BankVerificationStep.LOADING, loadError = null) }
 
         viewModelScope.launch {
-           setStep(BankVerificationStep.INTRO)
             when (val result = getPrefilledBankDetails()) {
                 is NetworkResponse.Success -> {
                     val details = result.data
@@ -557,20 +558,56 @@ class VerifyBankAccountViewModel(
     }
 
     /**
-     * The submission answers with the verdict itself: verified moves on to the next step, in
-     * review sends the user home with the turnaround time, and anything else is a rejection.
+     * The submission answers with the verdict itself: verified moves on to the next step and
+     * anything but in review is a rejection. In review often clears within seconds, so the status
+     * is watched for a while before the user is sent home to wait.
      */
     private suspend fun onPennyDropSubmitted(status: PennyDropStatus) {
         when {
             status.isVerified -> sendEffect(VerifyBankAccountEffect.PennyDropCompleted)
-
-            status.isInProgress -> {
-                SnackBarController.showInfo(status.pendingMessage)
-                sendEffect(VerifyBankAccountEffect.BankVerificationPending)
-            }
-
+            status.isInProgress -> awaitBankVerification(status)
             else -> SnackBarController.showError(status.failureMessage)
         }
+    }
+
+    /**
+     * Reads `penny-drop/status` (the same check as home's bank card) after
+     * [BANK_STATUS_INITIAL_DELAY_MS], then up to [BANK_STATUS_RETRIES] more times
+     * [BANK_STATUS_RETRY_INTERVAL_MS] apart while it stays in review.
+     *
+     * - Verified → onboarding carries on.
+     * - Rejected → the reason is shown and the user stays on the form to correct it.
+     * - Still in review after the last read → home, as the submission alone used to do.
+     *
+     * A read that fails (no internet, server error) is counted as still in review. The form's
+     * loader stays on throughout, since [onConfirmBankAccountClick] holds it until this returns.
+     */
+    private suspend fun awaitBankVerification(submitted: PennyDropStatus) {
+        var pending = submitted
+        delay(BANK_STATUS_INITIAL_DELAY_MS.milliseconds)
+
+        for (read in 0..BANK_STATUS_RETRIES) {
+            if (read > 0) delay(BANK_STATUS_RETRY_INTERVAL_MS.milliseconds)
+
+            val status = (getPennyDropStatus() as? NetworkResponse.Success)?.data ?: continue
+            when {
+                status.isVerified -> {
+                    status.message?.let { SnackBarController.showSuccess(it) }
+                    sendEffect(VerifyBankAccountEffect.PennyDropCompleted)
+                    return
+                }
+
+                status.isInProgress -> pending = status
+
+                else -> {
+                    SnackBarController.showError(status.failureMessage)
+                    return
+                }
+            }
+        }
+
+        SnackBarController.showInfo(pending.pendingMessage)
+        sendEffect(VerifyBankAccountEffect.BankVerificationPending)
     }
 
     private fun onChangeBankAccountClick() {
@@ -592,6 +629,11 @@ class VerifyBankAccountViewModel(
         /** Five reads with 4-second gaps — about 16 seconds for the ₹1 to be confirmed. */
         const val PAYMENT_POLL_ATTEMPTS = 5
         const val PAYMENT_POLL_INTERVAL_MS = 4_000L
+
+        /** After an in-review submission: wait 4 s, read, then up to 5 retries 3 s apart. */
+        const val BANK_STATUS_INITIAL_DELAY_MS = 4_000L
+        const val BANK_STATUS_RETRIES = 5
+        const val BANK_STATUS_RETRY_INTERVAL_MS = 3_000L
 
         const val PAYMENT_NOT_FINISHED_MESSAGE =
             "Didn't finish paying? Choose an app to pay the ₹1. Already paid? Tap Check Status."

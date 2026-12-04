@@ -1,5 +1,6 @@
 package org.sharad.velvetinvestment.features.plans.domain.repository
 
+import org.sharad.velvetinvestment.features.plans.domain.model.FirstInstallmentPayment
 import org.sharad.velvetinvestment.features.plans.domain.model.MandateOption
 import org.sharad.velvetinvestment.features.plans.domain.model.MfPurchase
 import org.sharad.velvetinvestment.features.plans.domain.model.MfPurchaseConfirmation
@@ -54,6 +55,15 @@ interface PlansRepo {
         planId: String,
         otp: String
     ): NetworkResponse<PurchasePlanConfirmation, ErrorDomain>
+
+    /**
+     * Fetches the first installment's order and payment link for a confirmed plan ([planId] is
+     * its gateway id, `mfpp_…`). Used when `verify-otp` asked for the first installment now
+     * but did not return them.
+     */
+    suspend fun getFirstInstallmentPayment(
+        planId: String
+    ): NetworkResponse<FirstInstallmentPayment, ErrorDomain>
 
     // ── One-time (lumpsum) purchase ──────────────────────────────────────────────────────────
     // Same create → read-back → OTP sequence as a SIP, on its own set of endpoints.

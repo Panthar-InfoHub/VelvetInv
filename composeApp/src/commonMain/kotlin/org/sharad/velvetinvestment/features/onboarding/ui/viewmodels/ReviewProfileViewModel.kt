@@ -5,12 +5,14 @@ import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.toUpperCase
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.sharad.velvetinvestment.features.onboarding.domain.model.FetchedAddress
 import org.sharad.velvetinvestment.features.onboarding.domain.model.Gender
 import org.sharad.velvetinvestment.features.onboarding.domain.model.GeoLocation
 import org.sharad.velvetinvestment.features.onboarding.domain.model.IncomeSlab
@@ -18,6 +20,7 @@ import org.sharad.velvetinvestment.features.onboarding.domain.model.InvestorProf
 import org.sharad.velvetinvestment.features.onboarding.domain.model.MaritalStatus
 import org.sharad.velvetinvestment.features.onboarding.domain.model.Occupation
 import org.sharad.velvetinvestment.features.onboarding.domain.model.SourceOfFund
+import org.sharad.velvetinvestment.features.onboarding.domain.usecases.FetchAddressUseCase
 import org.sharad.velvetinvestment.features.onboarding.domain.usecases.GetCityByPincodeUseCase
 import org.sharad.velvetinvestment.features.onboarding.domain.usecases.GetKycFormStatusUseCase
 import org.sharad.velvetinvestment.features.onboarding.domain.usecases.SubmitInvestorProfileUseCase
@@ -59,7 +62,10 @@ data class ReviewProfileUiState(
     val isPepConfirmed: Boolean = true,
     val isResidentConfirmed: Boolean = true,
     val isLoading: Boolean = false,
-    /** Covers the initial `GET /user/` read that prefills the form — the whole screen is a loader. */
+    /**
+     * Covers the initial reads that prefill the form, `GET /user/` and `GET /user/fetch-address`,
+     * which run together; the whole screen is a loader until both have answered.
+     */
     val isScreenLoading: Boolean = true,
     val showError: Boolean = false,
     val error: String = "",
@@ -146,7 +152,8 @@ class ReviewProfileViewModel(
     private val getKycFormStatus: GetKycFormStatusUseCase,
     private val locationProvider: LocationProvider,
     private val getUserData: GetUserDataUseCase,
-    private val getCityByPincode: GetCityByPincodeUseCase
+    private val getCityByPincode: GetCityByPincodeUseCase,
+    private val fetchAddress: FetchAddressUseCase
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ReviewProfileUiState())
     val uiState = _uiState.asStateFlow()
@@ -164,12 +171,19 @@ class ReviewProfileViewModel(
     /**
      * Nothing on the form is usable until this lands, so the whole screen is a loader until it
      * does. Anything the backend does not have yet arrives blank and is typed in here.
+     *
+     * The address lookup runs alongside and is held to the same loader, but it is optional: when
+     * it fails the form still opens, with a snackbar and the address fields left to the user.
      */
     private fun loadUserData() {
         viewModelScope.launch {
             update { it.copy(isScreenLoading = true, showError = false, error = "") }
 
-            when (val result = getUserData()) {
+            val addressRequest = async { fetchAddress() }
+            val result = getUserData()
+            val addressResult = addressRequest.await()
+
+            when (result) {
                 is NetworkResponse.Error -> update {
                     it.copy(
                         isScreenLoading = false,
@@ -196,9 +210,37 @@ class ReviewProfileViewModel(
                                     user.email.isNotBlank()
                         )
                     }
+
+                    when (addressResult) {
+                        is NetworkResponse.Success -> addressResult.data?.let(::prefillAddress)
+                        is NetworkResponse.Error ->
+                            SnackBarController.showError("Failed to load address info")
+                    }
                 }
             }
         }
+    }
+
+    /**
+     * Fills in whatever the lookup returned. The pincode is set directly rather than through
+     * [onPincodeChange], so the city lookup only runs when the response did not include a city.
+     */
+    private fun prefillAddress(fetched: FetchedAddress) {
+        val address = OnboardingInput.sanitizeText(fetched.address, 200).toUpperCase(Locale.current)
+        val pincode = OnboardingInput.sanitizeDigits(fetched.pincode, OnboardingInput.PINCODE_LENGTH)
+            .takeIf(OnboardingInput::isValidPincode)
+            .orEmpty()
+        val city = OnboardingInput.sanitizeName(fetched.city).trim().toUpperCase(Locale.current)
+
+        update {
+            it.copy(
+                address = address.ifBlank { it.address },
+                pincode = pincode.ifBlank { it.pincode },
+                city = city.ifBlank { it.city }
+            )
+        }
+
+        if (pincode.isNotEmpty() && city.isEmpty()) lookUpCity(pincode)
     }
 
     fun handleEvent(event: ReviewProfileEvent) {
@@ -285,6 +327,11 @@ class ReviewProfileViewModel(
 
         if (!OnboardingInput.isValidPincode(pincode)) return
 
+        lookUpCity(pincode)
+    }
+
+    private fun lookUpCity(pincode: String) {
+        cityLookupJob?.cancel()
         cityLookupJob = viewModelScope.launch {
             update { it.copy(isFetchingCity = true) }
 

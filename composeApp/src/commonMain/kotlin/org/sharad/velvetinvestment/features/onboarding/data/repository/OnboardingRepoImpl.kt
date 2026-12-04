@@ -39,6 +39,7 @@ import org.sharad.velvetinvestment.features.onboarding.data.model.NomineePhoneBo
 import org.sharad.velvetinvestment.features.onboarding.data.model.NomineeRequestBody
 import org.sharad.velvetinvestment.features.onboarding.data.model.BasicDetailsBody
 import org.sharad.velvetinvestment.features.onboarding.data.model.CityLookupResponseDto
+import org.sharad.velvetinvestment.features.onboarding.data.model.FetchAddressResponseDto
 import org.sharad.velvetinvestment.features.onboarding.data.model.OnboardingResponseDto
 import org.sharad.velvetinvestment.features.onboarding.data.model.PANVerificationBody
 import org.sharad.velvetinvestment.features.onboarding.data.model.toDomain
@@ -51,6 +52,7 @@ import org.sharad.velvetinvestment.features.onboarding.data.model.ReversePennySt
 import org.sharad.velvetinvestment.features.onboarding.data.model.SkipNomineeRequestBody
 import org.sharad.velvetinvestment.features.onboarding.domain.model.BankAccount
 import org.sharad.velvetinvestment.features.onboarding.domain.model.EmailVerification
+import org.sharad.velvetinvestment.features.onboarding.domain.model.FetchedAddress
 import org.sharad.velvetinvestment.features.onboarding.domain.model.InvestorProfile
 import org.sharad.velvetinvestment.features.onboarding.domain.model.KYCError
 import org.sharad.velvetinvestment.features.onboarding.domain.model.KycFormInitiation
@@ -363,6 +365,16 @@ class OnboardingRepoImpl(
                     NetworkResponse.Success(city)
                 }
             }
+        }
+    }
+
+    override suspend fun fetchAddress(): NetworkResponse<FetchedAddress?, ErrorDomain> {
+        val response = safeRequest<FetchAddressResponseDto> {
+            client.get(getUrl("/user/fetch-address"))
+        }
+        return when (response) {
+            is NetworkResponse.Error -> NetworkResponse.Error(response.error)
+            is NetworkResponse.Success -> NetworkResponse.Success(response.data.toDomain())
         }
     }
 

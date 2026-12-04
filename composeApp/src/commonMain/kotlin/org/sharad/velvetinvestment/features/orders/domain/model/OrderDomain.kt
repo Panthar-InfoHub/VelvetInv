@@ -62,6 +62,18 @@ enum class OrderPlanType { PURCHASE, REDEMPTION, SWITCH, UNKNOWN }
  */
 enum class OrderState { PENDING, SUCCESSFUL, FAILED, CANCELLED, UNKNOWN }
 
+/**
+ * The server's own state name, readable: "SUBMITTED" becomes "Submitted" and "REVIEW_COMPLETED"
+ * becomes "Review Completed". Blank when the server sent none, so callers can fall back to the
+ * name of the [OrderState] it was grouped under. Only the wording comes from here; colours,
+ * icons, filters and messages still follow [OrderState].
+ */
+fun formatStateLabel(stateLabel: String): String =
+    stateLabel.replace('_', ' ')
+        .split(' ')
+        .filter { it.isNotBlank() }
+        .joinToString(" ") { word -> word.lowercase().replaceFirstChar { it.uppercase() } }
+
 /** The chips above the list. [ALL] is the default, so an unrecognised state is still reachable. */
 enum class OrderFilter { ALL, PENDING, COMPLETE, FAILED }
 

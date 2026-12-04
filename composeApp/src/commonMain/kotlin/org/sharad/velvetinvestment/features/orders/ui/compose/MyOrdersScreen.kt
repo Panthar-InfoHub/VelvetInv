@@ -67,6 +67,7 @@ import org.sharad.velvetinvestment.features.orders.domain.model.OrderDomain
 import org.sharad.velvetinvestment.features.orders.domain.model.OrderFilter
 import org.sharad.velvetinvestment.features.orders.domain.model.OrderPlanType
 import org.sharad.velvetinvestment.features.orders.domain.model.OrderState
+import org.sharad.velvetinvestment.features.orders.domain.model.formatStateLabel
 import org.sharad.velvetinvestment.features.orders.domain.model.placedForLabel
 import org.sharad.velvetinvestment.features.orders.domain.model.title
 import org.sharad.velvetinvestment.features.orders.domain.model.toOrderDate
@@ -405,14 +406,20 @@ internal fun OrderState.color(): Color = when (this) {
     OrderState.UNKNOWN -> titleColor
 }
 
-/** An unrecognised state keeps the server's own wording rather than being called "unknown". */
-internal fun OrderState.label(stateLabel: String): String = when (this) {
-    OrderState.SUCCESSFUL -> "COMPLETE"
-    OrderState.PENDING -> "PENDING"
-    OrderState.FAILED -> "FAILED"
-    OrderState.CANCELLED -> "CANCELLED"
-    OrderState.UNKNOWN -> stateLabel.uppercase().ifBlank { "UNKNOWN" }
-}
+/**
+ * The pill shows the server's own state ("SUBMITTED", "ACTIVE", …) while its colour follows the
+ * [OrderState] it is grouped under. The group's name is only a fallback for a missing state.
+ */
+internal fun OrderState.label(stateLabel: String): String =
+    formatStateLabel(stateLabel).uppercase().ifBlank {
+        when (this) {
+            OrderState.SUCCESSFUL -> "COMPLETE"
+            OrderState.PENDING -> "PENDING"
+            OrderState.FAILED -> "FAILED"
+            OrderState.CANCELLED -> "CANCELLED"
+            OrderState.UNKNOWN -> "UNKNOWN"
+        }
+    }
 
 @Preview
 @Composable

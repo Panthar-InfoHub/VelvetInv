@@ -25,6 +25,7 @@ import org.sharad.velvetinvestment.features.portfolio.domain.usecases.VerifyMfRe
 import org.sharad.velvetinvestment.features.portfolio.ui.viewmodel.FDPortFolioDetailsViewModel
 import org.sharad.velvetinvestment.features.portfolio.ui.viewmodel.MFPortfolioDetailsViewModel
 import org.sharad.velvetinvestment.features.portfolio.ui.viewmodel.FundFoliosViewModel
+import org.sharad.velvetinvestment.features.portfolio.ui.viewmodel.InvestMoreViewModel
 import org.sharad.velvetinvestment.features.portfolio.domain.models.HoldingFolioDomain
 import org.sharad.velvetinvestment.features.portfolio.ui.viewmodel.PortfolioScreenViewModel
 import org.sharad.velvetinvestment.features.portfolio.ui.viewmodel.RedeemHolding
@@ -58,6 +59,7 @@ val portfolioFeatureModule = module {
     viewModel { (holding: RedeemHolding) -> RedeemViewModel(holding, get(), get(), get()) }
     viewModel { (redemptionId: String) -> RedeemOtpViewModel(redemptionId, get(), get(), get(), get(), get()) }
     viewModel { PortfolioScreenViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { InvestMoreViewModel(get(), get(), get()) }
     viewModel { (title: String, folios: List<HoldingFolioDomain>) ->
         FundFoliosViewModel(title, folios, get())
     }

@@ -1,6 +1,7 @@
 package org.sharad.velvetinvestment.features.plans.data.model
 
 import kotlinx.serialization.Serializable
+import org.sharad.velvetinvestment.features.plans.domain.model.FirstInstallmentPayment
 import org.sharad.velvetinvestment.features.plans.domain.model.PurchasePlan
 import org.sharad.velvetinvestment.features.plans.domain.model.PurchasePlanConfirmation
 import org.sharad.velvetinvestment.utils.WebURLConstants
@@ -47,13 +48,15 @@ data class CreateMonthlySipPlanBody(
     val folio_number: String
 )
 
-/** The daily variant: no debit day, and the gateway assigns the folio. */
+/** The daily variant: no debit day. */
 @Serializable
 data class CreateDailySipPlanBody(
     val mf_product_id: String,
     val amount: Int,
     val frequency: String,
-    val mandate_id: String
+    val mandate_id: String,
+    /** Blank for a fresh purchase; an existing folio number tops that folio up instead. */
+    val folio_number: String
 )
 
 /**
@@ -202,6 +205,34 @@ fun ConfirmPurchasePlanResponseDto.toDomain(): PurchasePlanConfirmation? {
             ?.takeIf { !it.fp_id.isNullOrBlank() }
             ?.toDomain(),
         paymentUrl = data.payment?.payment_url?.takeIf { it.isNotBlank() }
+    )
+}
+
+/**
+ * `POST /mf/purchase-plan/{id}/first-installment-payment`: the fallback for when `verify-otp`
+ * said the first installment is taken now but did not return its order or payment link.
+ */
+@Serializable
+data class FirstInstallmentPaymentResponseDto(
+    val success: Boolean = false,
+    val message: String? = null,
+    val data: FirstInstallmentPaymentDataDto? = null
+)
+
+@Serializable
+data class FirstInstallmentPaymentDataDto(
+    val order: MfPurchaseDataDto? = null,
+    val payment: PurchasePlanPaymentDto? = null
+)
+
+fun FirstInstallmentPaymentResponseDto.toDomain(): FirstInstallmentPayment {
+    val data = this.data
+    return FirstInstallmentPayment(
+        // Same rule as the confirm response: only the gateway id (`mfp_…`) can be polled.
+        order = data?.order
+            ?.takeIf { !it.fp_id.isNullOrBlank() }
+            ?.toDomain(),
+        paymentUrl = data?.payment?.payment_url?.takeIf { it.isNotBlank() }
     )
 }
 

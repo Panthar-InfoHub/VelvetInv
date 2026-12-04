@@ -130,6 +130,7 @@ class SipPurchaseOtpViewModel(
         _effect.send(
             SipPurchaseOtpEffect.StartFirstPayment(
                 SipFirstPaymentHandoff(
+                    planId = planId,
                     orderId = confirmation.firstInstallment?.id.orEmpty(),
                     paymentUrl = confirmation.paymentUrl.orEmpty(),
                     mode = mode,

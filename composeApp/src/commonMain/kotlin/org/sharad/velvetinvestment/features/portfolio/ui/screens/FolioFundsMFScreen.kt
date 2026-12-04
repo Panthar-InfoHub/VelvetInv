@@ -23,11 +23,16 @@ import org.sharad.velvetinvestment.features.portfolio.ui.viewmodel.FundFolioItem
 import org.sharad.velvetinvestment.features.portfolio.ui.viewmodel.FundFoliosViewModel
 import org.sharad.velvetinvestment.shared.UiStateContainer
 import org.sharad.velvetinvestment.shared.compose.BackHeader
+import org.sharad.velvetinvestment.shared.compose.NextButtonFooter
 
 /**
  * A portfolio fund split into its folios, one [FolioFundCard] each, opening that folio's order
  * details. The portfolio only says which folios there are; each card's figures are loaded from
  * `GET /user/portfolio/{folio}` by [FundFoliosViewModel].
+ *
+ * The "Invest More" footer tops the fund up: [onInvestMoreClick] gets the first holding listed,
+ * which carries what the purchase screen needs (product id, ISIN, name). The folio topped up is
+ * the listing's overall one, shared by every fund on it.
  */
 @Composable
 fun FundFoliosScreen(
@@ -35,6 +40,7 @@ fun FundFoliosScreen(
     folios: List<HoldingFolioDomain>,
     onBack: () -> Unit,
     onFolioClick: (FundFolioItem) -> Unit,
+    onInvestMoreClick: (FundFolioItem) -> Unit,
 ) {
     val viewModel: FundFoliosViewModel = koinViewModel(parameters = { parametersOf(title, folios) })
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -49,20 +55,28 @@ fun FundFoliosScreen(
                 uiState = uiState,
                 onRetry = viewModel::load
             ) { items ->
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    itemsIndexed(
-                        items,
-                        key = { index, item -> "${item.fund.mfHoldingId}_${item.fund.folio}_$index" }
-                    ) { _, item ->
-                        FolioFundCard(
-                            fundItem = item.fund.asCardItem(),
-                            onClick = { onFolioClick(item) },
-                            isCancelled = item.fund.isSip &&
-                                item.fund.state.equals("CANCELLED", ignoreCase = true)
+                Column(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        itemsIndexed(
+                            items,
+                            key = { index, item -> "${item.fund.mfHoldingId}_${item.fund.folio}_$index" }
+                        ) { _, item ->
+                            FolioFundCard(
+                                fundItem = item.fund.asCardItem(),
+                                onClick = { onFolioClick(item) },
+                                isCancelled = item.fund.isSip &&
+                                    item.fund.state.equals("CANCELLED", ignoreCase = true)
+                            )
+                        }
+                    }
+                    items.firstOrNull()?.let { first ->
+                        NextButtonFooter(
+                            value = "Invest More",
+                            onClick = { onInvestMoreClick(first) }
                         )
                     }
                 }

@@ -90,6 +90,7 @@ fun FolioFundDataDto.toDomain(): FolioFundDomain {
         orderId = order_id.orEmpty(),
         actualFolio = actual_folio?.takeIf { it.isNotBlank() } ?: folio.orEmpty(),
         fpId = fp_id.orEmpty(),
-        state = state.orEmpty()
+        state = state.orEmpty(),
+        frequency = frequency.orEmpty()
     )
 }

@@ -23,6 +23,7 @@ import org.sharad.velvetinvestment.features.plans.domain.model.MandateOption
 import org.sharad.velvetinvestment.features.plans.domain.model.SchemePlan
 import org.sharad.velvetinvestment.features.plans.domain.model.SipThreshold
 import org.sharad.velvetinvestment.features.plans.domain.usecases.CreateMfPurchaseUseCase
+import org.sharad.velvetinvestment.features.plans.domain.usecases.CreateSipPlanUseCase
 import org.sharad.velvetinvestment.features.plans.domain.usecases.GetMandatesUseCase
 import org.sharad.velvetinvestment.features.plans.domain.usecases.GetMfPurchaseUseCase
 import org.sharad.velvetinvestment.features.plans.domain.usecases.GetSchemePlanUseCase
@@ -285,7 +286,9 @@ data class SipMandateHandoff(
     val amount: Int,
     val mode: PurchaseMode,
     /** Zero for a daily SIP, which has no debit day. */
-    val installmentDay: Int
+    val installmentDay: Int,
+    /** The folio being topped up; blank opens a new folio. */
+    val folioNumber: String = CreateSipPlanUseCase.NEW_FOLIO
 )
 
 sealed interface FundPurchaseEffect {
@@ -349,6 +352,11 @@ class FundPurchaseViewModel(
      * mode and amount.
      */
     initialMode: PurchaseMode,
+    /**
+     * The existing folio this purchase tops up, when the user came from a portfolio folio. Null
+     * (or blank) opens a new folio, as a fresh purchase always has.
+     */
+    folioNumber: String?,
     private val getSchemePlan: GetSchemePlanUseCase,
     private val getMandates: GetMandatesUseCase,
     private val createMandate: CreateMandateUseCase,
@@ -391,6 +399,9 @@ class FundPurchaseViewModel(
      * on without re-reading anything the user typed.
      */
     private var pendingSipHandoff: SipMandateHandoff? = null
+
+    /** What the purchase endpoints take as `folio_number`: blank for a new folio. */
+    private val folioNumber: String = folioNumber?.trim().orEmpty()
 
     init {
         loadScheme()
@@ -663,7 +674,8 @@ class FundPurchaseViewModel(
                         mode = state.mode,
                         installmentDay = state.installmentDay
                             ?.takeIf { state.mode.needsInstallmentDay }
-                            ?: 0
+                            ?: 0,
+                        folioNumber = folioNumber
                     )
 
                     _uiState.update { it.copy(submissionStage = null) }
@@ -688,7 +700,8 @@ class FundPurchaseViewModel(
     private suspend fun createLumpsum(state: FundPurchaseUiState): String? {
         val result = createMfPurchase(
             mfProductId = state.productId(mfProductId),
-            amount = state.enteredAmount
+            amount = state.enteredAmount,
+            folioNumber = folioNumber
         )
 
         return when (result) {

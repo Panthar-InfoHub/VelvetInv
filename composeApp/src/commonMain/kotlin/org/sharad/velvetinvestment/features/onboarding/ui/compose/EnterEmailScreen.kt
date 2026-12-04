@@ -95,25 +95,6 @@ fun EmailIdScreen(
                     }),
                     isError = state.email.isNotEmpty() &&
                             !OnboardingInput.isValidEmail(state.email),
-                    trailingIcon = {
-                        Box(
-                            modifier = Modifier
-                                .padding(end = Spacing.dp8)
-                                .clip(CircleShape)
-                                .background(Secondary)
-                                .clickable { handleEvent(EmailIdEvent.OnGmailSuffixClick) }
-                        ) {
-                            Text(
-                                "@gmail.com",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = White,
-                                modifier = Modifier.padding(
-                                    horizontal = Spacing.dp12,
-                                    vertical = Spacing.dp8
-                                )
-                            )
-                        }
-                    }
                 )
             }
 

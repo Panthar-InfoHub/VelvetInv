@@ -5,6 +5,7 @@ import org.sharad.velvetinvestment.utils.networking.NetworkResponse
 import org.sharad.velvetinvestment.features.onboarding.domain.model.OnboardingStatus
 import org.sharad.velvetinvestment.features.onboarding.domain.model.BankAccount
 import org.sharad.velvetinvestment.features.onboarding.domain.model.EmailVerification
+import org.sharad.velvetinvestment.features.onboarding.domain.model.FetchedAddress
 import org.sharad.velvetinvestment.features.onboarding.domain.model.InvestorProfile
 import org.sharad.velvetinvestment.features.onboarding.domain.model.InvestorProfileSubmission
 import org.sharad.velvetinvestment.features.onboarding.domain.model.KYCError
@@ -79,6 +80,12 @@ interface OnboardingRepo  {
 
     /** `GET /frontend/city` — the city for a 6-digit [pincode], to prefill the profile's city. */
     suspend fun getCityByPincode(pincode: String) : NetworkResponse<String, ErrorDomain>
+
+    /**
+     * `GET /user/fetch-address`: the address on record for the user's mobile number, to prefill
+     * the profile. Success with null means none was found.
+     */
+    suspend fun fetchAddress() : NetworkResponse<FetchedAddress?, ErrorDomain>
 
     suspend fun submitNominees(nominees: List<Nominee>) : NetworkResponse<Unit, ErrorDomain>
 

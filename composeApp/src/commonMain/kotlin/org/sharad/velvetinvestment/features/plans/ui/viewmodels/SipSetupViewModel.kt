@@ -159,7 +159,8 @@ class SipSetupViewModel(
             // Null is meaningful here: it is what selects the daily request body.
             installmentDay = handoff.installmentDay
                 .takeIf { handoff.mode.needsInstallmentDay && it > 0 },
-            mandateId = handoff.mandateRecordId
+            mandateId = handoff.mandateRecordId,
+            folioNumber = handoff.folioNumber
         )
 
         return when (result) {

@@ -7,6 +7,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.UIKitView
 import kotlinx.cinterop.ExperimentalForeignApi
+import org.sharad.velvetinvestment.GlobalConstants
 import kotlinx.cinterop.ObjCSignatureOverride
 import org.sharad.velvetinvestment.features.webview.WebViewState
 import org.sharad.velvetinvestment.utils.deeplink.ExternalAppUrl
@@ -36,8 +37,8 @@ import platform.WebKit.WKWindowFeatures
 import platform.darwin.NSObject
 
 // Debug logging for the web view. println goes to the Xcode console; filter on the tag.
-// Flip to false to silence it.
-private const val WEB_LOG_ENABLED = true
+// Controlled by GlobalConstants.LOGGING.
+private val WEB_LOG_ENABLED get() = GlobalConstants.LOGGING
 private const val WEB_LOG_TAG = "[VelvetWebView]"
 private const val JS_LOG_HANDLER = "velvetLog"
 
@@ -171,7 +172,10 @@ private class WebViewNavigationDelegate(
             return
         }
 
-        url?.let(onUrlChanged)
+        url?.let {
+            webLog("Current URL (policy): $it")
+            onUrlChanged(it)
+        }
         decisionHandler(WKNavigationActionPolicy.WKNavigationActionPolicyAllow)
     }
 
@@ -294,6 +298,7 @@ private class WebViewNavigationDelegate(
         val url = webView.URL?.absoluteString ?: return
         if (ExternalAppUrl.isExternalAppUrl(url)) return
         state.currentUrl = url
+        webLog("Current URL: $url")
         onUrlChanged(url)
     }
 }

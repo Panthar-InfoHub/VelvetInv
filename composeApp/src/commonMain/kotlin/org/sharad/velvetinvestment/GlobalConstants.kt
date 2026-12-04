@@ -1,5 +1,5 @@
 package org.sharad.velvetinvestment
 
 object GlobalConstants {
-    const val LOGGING = false
+    const val LOGGING = true
 }

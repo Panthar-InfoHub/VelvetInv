@@ -29,7 +29,9 @@ data class FolioFundDomain(
     /** The purchase plan behind a SIP holding (`mfpp_…`); blank for a lumpsum. */
     val fpId: String = "",
     /** The plan's state, e.g. ACTIVE / CANCELLED; blank when there is no plan. */
-    val state: String = ""
+    val state: String = "",
+    /** The SIP's frequency as the gateway writes it ("monthly", "daily"); blank for a lumpsum. */
+    val frequency: String = ""
 )
 
 /**

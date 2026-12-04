@@ -131,7 +131,7 @@ object Route {
     /**
      * A fund's details. [isin] rides along because every purchase call after this screen is keyed
      * on it; null when the caller doesn't have it (the details call supplies it then).
-     * [folioId] is only set from a portfolio folio — TODO(top-up): unused while top-up is parked.
+     * [folioId] is unused: a folio top-up goes from the portfolio straight to [FundPurchase].
      */
     @Serializable
     data class MutualFundDetails(val id: String, val isin: String? = null, val folioId: String? = null)
@@ -220,14 +220,18 @@ object Route {
         val category: String,
         val isSip: Boolean,
         val imgUrl: String,
-        val foliosJson: String
+        val foliosJson: String,
+        /** The row's overall folio, which every fund listed shares; what a top-up goes into. */
+        val folio: String = ""
     )
 
-    // TODO(top-up): the top-up screens' routes; their screens are parked in composeApp/later/.
-    // @Serializable
-    // data object ExistingFundScreen
-    // @Serializable
-    // data object ExistingFundLumpSumScreen
+    /**
+     * The user's existing holdings that can take more money in [purchaseMode] (a `PurchaseMode`
+     * name): running monthly / daily SIPs, or lumpsum folios. Opened from the investment-method
+     * screen's "Top Up existing Funds"; a card goes straight to [FundPurchase] on its folio.
+     */
+    @Serializable
+    data class InvestMore(val purchaseMode: String)
 
     @Serializable
     data object SingleGoalAdd
@@ -327,6 +331,7 @@ object Route {
      * fields ride along so the header reads correctly before that lookup lands.
      * [purchaseMode] (a `PurchaseMode` name) is the mode picked on the investment-method screen;
      * the screen opens on it. (Velvet addition — JN opens on monthly.)
+     * [folioNumber] is set when topping up an existing folio; null opens a new folio.
      */
     @Serializable
     data class FundPurchase(
@@ -335,7 +340,8 @@ object Route {
         val fundName: String = "",
         val fundSubtitle: String = "",
         val amountType: String? = null,
-        val purchaseMode: String = "MONTHLY"
+        val purchaseMode: String = "MONTHLY",
+        val folioNumber: String? = null
     )
 
     /**
@@ -359,7 +365,9 @@ object Route {
         val amount: Int,
         val mode: String,
         /** Zero for a mode with no debit day. */
-        val installmentDay: Int
+        val installmentDay: Int,
+        /** The folio being topped up; blank opens a new folio. */
+        val folioNumber: String = ""
     )
 
     /**
@@ -377,11 +385,13 @@ object Route {
 
     /**
      * Pays for a confirmed SIP's first installment, when the gateway takes it immediately.
-     * [orderId] is the installment order's gateway id (`mfp_…`); blank only in the fallback where
-     * the server sent no order, which the screen reports as an error.
+     * [orderId] is the installment order's gateway id (`mfp_…`). It and [paymentUrl] are blank
+     * when the confirmation left them out; the screen then fetches them again by [planId].
      */
     @Serializable
     data class SipFirstPayment(
+        /** The SIP's gateway id (`mfpp_…`), which the first-installment fallback is keyed on. */
+        val planId: String,
         val orderId: String,
         val paymentUrl: String,
         val mode: String,

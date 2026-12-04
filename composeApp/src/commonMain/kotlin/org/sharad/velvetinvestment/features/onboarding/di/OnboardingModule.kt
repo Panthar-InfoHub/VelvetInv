@@ -29,6 +29,7 @@ import org.sharad.velvetinvestment.features.onboarding.domain.usecases.SubmitPen
 import org.sharad.velvetinvestment.features.onboarding.domain.usecases.GetPennyDropStatusUseCase
 import org.sharad.velvetinvestment.features.onboarding.domain.usecases.SubmitInvestorProfileUseCase
 import org.sharad.velvetinvestment.features.onboarding.domain.usecases.GetCityByPincodeUseCase
+import org.sharad.velvetinvestment.features.onboarding.domain.usecases.FetchAddressUseCase
 import org.sharad.velvetinvestment.features.onboarding.domain.usecases.SubmitNomineesUseCase
 import org.sharad.velvetinvestment.features.onboarding.domain.usecases.GetPrefilledBankDetailsUseCase
 import org.sharad.velvetinvestment.features.onboarding.domain.usecases.InitiateReversePennyDropUseCase
@@ -56,6 +57,7 @@ val onboardingModule = module {
     factory { GetPennyDropStatusUseCase(get()) }
     factory { SubmitInvestorProfileUseCase(get()) }
     factory { GetCityByPincodeUseCase(get()) }
+    factory { FetchAddressUseCase(get()) }
     factory { SubmitNomineesUseCase(get()) }
     factory { GetPrefilledBankDetailsUseCase(get()) }
     factory { InitiateReversePennyDropUseCase(get()) }
@@ -69,10 +71,10 @@ val onboardingModule = module {
     viewModel { EmailIdViewModel(get(), get()) }
     viewModel { (email: String) -> EmailOtpViewModel(email, get(), get(), get()) }
     viewModel { KycSplashViewModel() }
-    viewModel { VerifyBankAccountViewModel(get(), get(), get(), get()) }
+    viewModel { VerifyBankAccountViewModel(get(), get(), get(), get(), get()) }
     viewModel { VerifyWithDigilockerViewModel(get(), get()) }
     viewModel { UploadSignatureViewModel(get()) }
-    viewModel { ReviewProfileViewModel(get(), get(), get(), get(), get()) }
+    viewModel { ReviewProfileViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel { AddNomineeViewModel(get()) }
     viewModel { SetupAutopayViewModel(get(), get()) }
 }

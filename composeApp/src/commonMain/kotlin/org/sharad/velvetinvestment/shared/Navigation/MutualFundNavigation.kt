@@ -14,6 +14,7 @@ import org.sharad.velvetinvestment.features.mutualfund.domain.models.MutualFundD
 import org.sharad.velvetinvestment.features.mutualfund.ui.compose.CategoryMutualFundScreenRoot
 import org.sharad.velvetinvestment.features.mutualfund.ui.compose.InvestmentMethodScreen
 import org.sharad.velvetinvestment.features.mutualfund.ui.compose.MutualFundDetailsScreenRoot
+import org.sharad.velvetinvestment.features.portfolio.ui.screens.InvestMoreScreen
 import org.sharad.velvetinvestment.features.mutualfund.ui.compose.MutualFundSearchScreenRoot
 import org.sharad.velvetinvestment.features.onboarding.ui.compose.SetupAutopayScreen
 import org.sharad.velvetinvestment.features.onboarding.ui.viewmodels.SetupAutopayEffect
@@ -115,9 +116,47 @@ fun NavGraphBuilder.mutualFundDestinations(
                     launchSingleTop = true
                 }
             },
-            // TODO(top-up): onExistingSIPFundClick → Route.ExistingFundScreen,
-            //  onExistingLumpSumFundClick → Route.ExistingFundLumpSumScreen (screens in composeApp/later/).
+            onInvestMoreClick = { mode ->
+                navController.navigate(Route.InvestMore(purchaseMode = mode.name)) {
+                    launchSingleTop = true
+                }
+            },
             onBackClick = { navController.popBackStack() },
+        )
+    }
+
+    // "Top Up existing Funds": the folios the picked mode can add to, each opening the buy screen
+    // on its own folio.
+    composable<Route.InvestMore> { entry ->
+        val mode = PurchaseMode.fromName(entry.toRoute<Route.InvestMore>().purchaseMode)
+        InvestMoreScreen(
+            mode = mode,
+            onBack = { navController.popBackStack() },
+            onPurchase = { purchase ->
+                navController.navigate(
+                    Route.FundPurchase(
+                        mfProductId = purchase.mfProductId,
+                        isin = purchase.isin,
+                        fundName = purchase.fundName,
+                        fundSubtitle = purchase.fundSubtitle,
+                        purchaseMode = mode.name,
+                        folioNumber = purchase.folioNumber
+                    )
+                ) {
+                    launchSingleTop = true
+                }
+            },
+            onExploreNewFunds = {
+                when (mode) {
+                    PurchaseMode.DAILY -> FundTypeSelector.updateFundTypeToDailySIP()
+                    PurchaseMode.MONTHLY -> FundTypeSelector.updateFundTypeToSIP()
+                    PurchaseMode.ONE_TIME -> FundTypeSelector.updateFundTypeToLumpSum()
+                }
+                navController.navigate(Route.CategoryMutualFund) {
+                    popUpTo<Route.InvestMore> { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
         )
     }
 
@@ -240,7 +279,8 @@ fun NavGraphBuilder.mutualFundDestinations(
                 route.fundName,
                 route.fundSubtitle,
                 route.amountType,
-                PurchaseMode.fromName(route.purchaseMode)
+                PurchaseMode.fromName(route.purchaseMode),
+                route.folioNumber
             )
         }
 
@@ -312,7 +352,8 @@ fun NavGraphBuilder.mutualFundDestinations(
                                 schemeName = handoff.schemeName,
                                 amount = handoff.amount,
                                 mode = handoff.mode.name,
-                                installmentDay = handoff.installmentDay
+                                installmentDay = handoff.installmentDay,
+                                folioNumber = handoff.folioNumber
                             )
                         ) {
                             launchSingleTop = true
@@ -414,7 +455,8 @@ fun NavGraphBuilder.mutualFundDestinations(
                     schemeName = route.schemeName,
                     amount = route.amount,
                     mode = PurchaseMode.fromName(route.mode),
-                    installmentDay = route.installmentDay
+                    installmentDay = route.installmentDay,
+                    folioNumber = route.folioNumber
                 )
             )
         }
@@ -471,6 +513,7 @@ fun NavGraphBuilder.mutualFundDestinations(
                         val handoff = effect.handoff
                         navController.navigate(
                             Route.SipFirstPayment(
+                                planId = handoff.planId,
                                 orderId = handoff.orderId,
                                 paymentUrl = handoff.paymentUrl,
                                 mode = handoff.mode.name,
@@ -524,6 +567,7 @@ fun NavGraphBuilder.mutualFundDestinations(
         val vm: SipFirstPaymentViewModel = koinViewModel {
             parametersOf(
                 SipFirstPaymentHandoff(
+                    planId = route.planId,
                     orderId = route.orderId,
                     paymentUrl = route.paymentUrl,
                     mode = PurchaseMode.fromName(route.mode),

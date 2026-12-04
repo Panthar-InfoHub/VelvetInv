@@ -3,6 +3,7 @@ package org.sharad.velvetinvestment.features.onboarding.domain.usecases
 import org.sharad.velvetinvestment.utils.networking.ErrorDomain
 import org.sharad.velvetinvestment.utils.networking.NetworkResponse
 import org.sharad.velvetinvestment.features.onboarding.domain.model.BankAccount
+import org.sharad.velvetinvestment.features.onboarding.domain.model.FetchedAddress
 import org.sharad.velvetinvestment.features.onboarding.domain.model.InvestorProfile
 import org.sharad.velvetinvestment.features.onboarding.domain.model.InvestorProfileSubmission
 import org.sharad.velvetinvestment.features.onboarding.domain.model.Nominee
@@ -40,6 +41,15 @@ class GetCityByPincodeUseCase(
 ) {
     suspend operator fun invoke(pincode: String): NetworkResponse<String, ErrorDomain> {
         return onboardingRepo.getCityByPincode(pincode)
+    }
+}
+
+/** The address on record for the user's mobile number; null when there is none. */
+class FetchAddressUseCase(
+    private val onboardingRepo: OnboardingRepo
+) {
+    suspend operator fun invoke(): NetworkResponse<FetchedAddress?, ErrorDomain> {
+        return onboardingRepo.fetchAddress()
     }
 }
 

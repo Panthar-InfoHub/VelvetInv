@@ -21,6 +21,24 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.koin.compose.viewmodel.koinViewModel
+import org.sharad.emify.core.ui.theme.titleColor
+import org.sharad.velvetinvestment.features.core.domain.models.PurchaseMode
+import org.sharad.velvetinvestment.features.portfolio.ui.viewmodel.InvestMoreViewModel
+import org.sharad.velvetinvestment.shared.theme.buttonTextStyle
+import org.sharad.velvetinvestment.utils.UiState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,10 +67,10 @@ import velvet.composeapp.generated.resources.ic_ruppee_filled
  * choice ([org.sharad.velvetinvestment.utils.FundTypeSelector], set by the caller) is the default
  * mode for every screen after it, down to the purchase screen.
  *
- * TODO(top-up): JN loads the portfolio here and, when the user already holds funds, offers a
- * "Top Up existing Funds / Explore New Funds" sheet first. The top-up flow is parked for later
- * (its screens are in `composeApp/later/`), so the portfolio load and the sheet are commented out
- * below and both buttons go straight on to the fund list.
+ * The user's holdings load alongside. When they already hold something a mode can top up — a
+ * running monthly SIP, a running daily SIP, or a lumpsum folio — that mode's button first offers
+ * "Top Up existing Funds" ([onInvestMoreClick]) or "Explore New Funds" (the mode's usual next
+ * screen). Without such a holding, or before the holdings have loaded, the button goes straight on.
  */
 @Composable
 fun InvestmentMethodScreen(
@@ -60,38 +78,49 @@ fun InvestmentMethodScreen(
     onStartSipClick: () -> Unit = {},
     onLumpsumClick: () -> Unit = {},
     onBackClick: () -> Unit = {},
+    onInvestMoreClick: (PurchaseMode) -> Unit = {},
     modifier: Modifier = Modifier,
-    // TODO(top-up): onExistingSIPFundClick: () -> Unit = {},
-    // TODO(top-up): onExistingLumpSumFundClick: () -> Unit = {}
 ) {
-    // TODO(top-up): the portfolio only decided whether to show the top-up sheet.
-    // val vm: PortfolioScreenViewModel = koinViewModel()
-    // val uiState by vm.uiState.collectAsStateWithLifecycle()
+    val vm: InvestMoreViewModel = koinViewModel()
+    val uiState by vm.uiState.collectAsStateWithLifecycle()
+    val holdings = (uiState as? UiState.Success)?.data
 
     InvestmentMethodContent(
         onDailySipClick = onDailySipClick,
         onStartSipClick = onStartSipClick,
         onLumpsumClick = onLumpsumClick,
         onBackClick = onBackClick,
+        canTopUp = { mode -> holdings?.forMode(mode)?.isNotEmpty() == true },
+        onInvestMoreClick = onInvestMoreClick,
         modifier = modifier
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InvestmentMethodContent(
     onDailySipClick: () -> Unit = {},
     onStartSipClick: () -> Unit = {},
     onLumpsumClick: () -> Unit = {},
     onBackClick: () -> Unit = {},
+    /** Whether the user holds anything this mode can top up. */
+    canTopUp: (PurchaseMode) -> Boolean = { false },
+    onInvestMoreClick: (PurchaseMode) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    // TODO(top-up): wrapped in UiStateContainer(uiState = portfolio) in JN; with the portfolio
-    // load parked there is nothing to wait for.
-    // var showSIPBottomSheet by remember { mutableStateOf(false) }
-    // var showLumpSumBottomSheet by remember { mutableStateOf(false) }
-    // val sheetStateSIP = rememberModalBottomSheetState()
-    // val sheetStateLumpSum = rememberModalBottomSheetState()
-    // val hasFunds = portfolio.mutualFunds.isNotEmpty()
+    /** The mode whose top-up sheet is open; null when none is. */
+    var sheetMode by remember { mutableStateOf<PurchaseMode?>(null) }
+    val sheetState = rememberModalBottomSheetState()
+
+    fun startNew(mode: PurchaseMode) = when (mode) {
+        PurchaseMode.DAILY -> onDailySipClick()
+        PurchaseMode.MONTHLY -> onStartSipClick()
+        PurchaseMode.ONE_TIME -> onLumpsumClick()
+    }
+
+    fun onOptionClick(mode: PurchaseMode) {
+        if (canTopUp(mode)) sheetMode = mode else startNew(mode)
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -155,10 +184,7 @@ fun InvestmentMethodContent(
                     description = "Invest a small amount every day, starting from as little as ₹10.",
                     buttonText = "Start Daily SIP",
                     icon = Res.drawable.ic_piggy_bank,
-                    onButtonClick = {
-                        // TODO(top-up): if (hasFunds) showDailySIPBottomSheet = true else
-                        onDailySipClick()
-                    }
+                    onButtonClick = { onOptionClick(PurchaseMode.DAILY) }
                 )
             }
 
@@ -168,10 +194,7 @@ fun InvestmentMethodContent(
                     description = "Automated monthly investments to build wealth steadily over time.",
                     buttonText = "Start Monthly SIP",
                     icon = Res.drawable.ic_callended_filled,
-                    onButtonClick = {
-                        // TODO(top-up): if (hasFunds) showSIPBottomSheet = true else
-                        onStartSipClick()
-                    }
+                    onButtonClick = { onOptionClick(PurchaseMode.MONTHLY) }
                 )
             }
 
@@ -181,113 +204,93 @@ fun InvestmentMethodContent(
                     description = "Make a one-time investment with your available funds today.",
                     buttonText = "Invest Lump Sum",
                     icon = Res.drawable.ic_ruppee_filled,
-                    onButtonClick = {
-                        // TODO(top-up): if (hasFunds) showLumpSumBottomSheet = true else
-                        onLumpsumClick()
-                    }
+                    onButtonClick = { onOptionClick(PurchaseMode.ONE_TIME) }
                 )
             }
         }
 
-        // TODO(top-up): the "Top Up existing Funds / Explore New Funds" sheets.
-        // if (showSIPBottomSheet) {
-        //     SIPSelectionBottomSheet(
-        //         sheetState = sheetStateSIP,
-        //         onDismiss = { showSIPBottomSheet = false },
-        //         onExistingFundClick = {
-        //             showSIPBottomSheet = false
-        //             onExistingSIPFundClick()
-        //         },
-        //         onExploreNewFundsClick = {
-        //             showSIPBottomSheet = false
-        //             onStartSipClick()
-        //         }
-        //     )
-        // }
-        // if (showLumpSumBottomSheet) {
-        //     SIPSelectionBottomSheet(
-        //         sheetState = sheetStateLumpSum,
-        //         onDismiss = { showLumpSumBottomSheet = false },
-        //         onExistingFundClick = {
-        //             showLumpSumBottomSheet = false
-        //             onExistingLumpSumFundClick()
-        //         },
-        //         onExploreNewFundsClick = {
-        //             showLumpSumBottomSheet = false
-        //             onLumpsumClick()
-        //         }
-        //     )
-        // }
+        sheetMode?.let { mode ->
+            SIPSelectionBottomSheet(
+                sheetState = sheetState,
+                onDismiss = { sheetMode = null },
+                onExistingFundClick = {
+                    sheetMode = null
+                    onInvestMoreClick(mode)
+                },
+                onExploreNewFundsClick = {
+                    sheetMode = null
+                    startNew(mode)
+                }
+            )
+        }
     }
 }
 
-// TODO(top-up): the sheet offered when the user already holds funds. Kept, commented, for when
-// the top-up flow comes back.
-//
-// @OptIn(ExperimentalMaterial3Api::class)
-// @Composable
-// fun SIPSelectionBottomSheet(
-//     sheetState: SheetState,
-//     onDismiss: () -> Unit,
-//     onExistingFundClick: () -> Unit,
-//     onExploreNewFundsClick: () -> Unit
-// ) {
-//     ModalBottomSheet(
-//         onDismissRequest = onDismiss,
-//         sheetState = sheetState,
-//         containerColor = Color.White,
-//         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-//     ) {
-//         Column(
-//             modifier = Modifier
-//                 .fillMaxWidth()
-//                 .padding(bottom = 32.dp)
-//         ) {
-//             BottomSheetOptionItem(
-//                 title = "Top Up existing Funds",
-//                 subtitle = "Invest more in existing funds",
-//                 onClick = onExistingFundClick
-//             )
-//
-//             HorizontalDivider(
-//                 modifier = Modifier.padding(horizontal = 24.dp),
-//                 color = Color.LightGray.copy(alpha = 0.5f)
-//             )
-//
-//             BottomSheetOptionItem(
-//                 title = "Explore New Funds",
-//                 subtitle = "Discover new funds and start a fresh investment.",
-//                 onClick = onExploreNewFundsClick
-//             )
-//         }
-//     }
-// }
-//
-// @Composable
-// fun BottomSheetOptionItem(
-//     title: String,
-//     subtitle: String,
-//     onClick: () -> Unit
-// ) {
-//     Column(
-//         modifier = Modifier
-//             .fillMaxWidth()
-//             .clickable(onClick = onClick)
-//             .padding(horizontal = 24.dp, vertical = 20.dp)
-//     ) {
-//         Text(
-//             text = title,
-//             style = buttonTextStyle,
-//             color = titleColor
-//         )
-//         Spacer(modifier = Modifier.height(4.dp))
-//         Text(
-//             text = subtitle,
-//             style = MaterialTheme.typography.titleSmall,
-//             color = Color(0xffAAAAAA)
-//         )
-//     }
-// }
+/** "Top Up existing Funds / Explore New Funds" — the sheet from before V2, UI unchanged. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SIPSelectionBottomSheet(
+    sheetState: SheetState,
+    onDismiss: () -> Unit,
+    onExistingFundClick: () -> Unit,
+    onExploreNewFundsClick: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = Color.White,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 32.dp)
+        ) {
+            BottomSheetOptionItem(
+                title = "Top Up existing Funds",
+                subtitle = "Invest more in existing funds",
+                onClick = onExistingFundClick
+            )
+
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 24.dp),
+                color = Color.LightGray.copy(alpha = 0.5f)
+            )
+
+            BottomSheetOptionItem(
+                title = "Explore New Funds",
+                subtitle = "Discover new funds and start a fresh investment.",
+                onClick = onExploreNewFundsClick
+            )
+        }
+    }
+}
+
+@Composable
+fun BottomSheetOptionItem(
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 24.dp, vertical = 20.dp)
+    ) {
+        Text(
+            text = title,
+            style = buttonTextStyle,
+            color = titleColor
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.titleSmall,
+            color = Color(0xffAAAAAA)
+        )
+    }
+}
 
 @Composable
 fun InvestmentOptionCard(

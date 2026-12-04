@@ -14,6 +14,7 @@ import org.sharad.velvetinvestment.features.plans.domain.repository.PlansRepo
 import org.sharad.velvetinvestment.features.plans.domain.usecases.CancelPurchasePlanUseCase
 import org.sharad.velvetinvestment.features.plans.domain.usecases.CreateMfPurchaseUseCase
 import org.sharad.velvetinvestment.features.plans.domain.usecases.CreateSipPlanUseCase
+import org.sharad.velvetinvestment.features.plans.domain.usecases.GetFirstInstallmentPaymentUseCase
 import org.sharad.velvetinvestment.features.plans.domain.usecases.GetMandatesUseCase
 import org.sharad.velvetinvestment.features.plans.domain.usecases.GetMfPurchaseUseCase
 import org.sharad.velvetinvestment.features.plans.domain.usecases.GetPurchasePlanUseCase
@@ -31,6 +32,7 @@ val plansFeatureModule = module {
     factory { GetPurchasePlanUseCase(get()) }
     factory { RequestPurchasePlanOtpUseCase(get()) }
     factory { VerifyPurchasePlanOtpUseCase(get()) }
+    factory { GetFirstInstallmentPaymentUseCase(get()) }
 
     factory { GetSchemePlanUseCase(get()) }
 
@@ -43,8 +45,8 @@ val plansFeatureModule = module {
     factory { GetMandatesUseCase(get()) }
     factory { CancelPurchasePlanUseCase(get()) }
 
-    // The buy screen: route arguments first (product id, isin, name, subtitle, amount type and
-    // the mode picked on the investment-method screen), then the use cases.
+    // The buy screen: route arguments first (product id, isin, name, subtitle, amount type, the
+    // mode picked on the investment-method screen and the folio being topped up), then the use cases.
     viewModel { params ->
         FundPurchaseViewModel(
             mfProductId = params.get(0),
@@ -53,6 +55,7 @@ val plansFeatureModule = module {
             fundSubtitle = params.get(3),
             fundAmountType = params.get(4),
             initialMode = params.get(5),
+            folioNumber = params.get(6),
             getSchemePlan = get(),
             getMandates = get(),
             createMandate = get(),
@@ -69,6 +72,10 @@ val plansFeatureModule = module {
         SipPurchaseOtpViewModel(planId, schemeName, amount, mode, installmentDay, get(), get(), get())
     }
     viewModel { (handoff: SipFirstPaymentHandoff) ->
-        SipFirstPaymentViewModel(handoff = handoff, getMfPurchase = get())
+        SipFirstPaymentViewModel(
+            handoff = handoff,
+            getMfPurchase = get(),
+            getFirstInstallmentPayment = get()
+        )
     }
 }

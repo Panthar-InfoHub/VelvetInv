@@ -59,6 +59,7 @@ import org.sharad.velvetinvestment.features.orders.domain.model.OrderDomain
 import org.sharad.velvetinvestment.features.orders.domain.model.OrderPlanType
 import org.sharad.velvetinvestment.features.orders.domain.model.OrderState
 import org.sharad.velvetinvestment.features.orders.domain.model.asMoney
+import org.sharad.velvetinvestment.features.orders.domain.model.formatStateLabel
 import org.sharad.velvetinvestment.features.orders.domain.model.asUnits
 import org.sharad.velvetinvestment.features.orders.domain.model.toOrderDate
 import org.sharad.velvetinvestment.features.orders.domain.model.toOrderDateTime
@@ -137,12 +138,15 @@ private fun OrderDetailsHeader(onBack: () -> Unit) {
 /**
  * The one-line verdict at the top. A failed order explains itself with the gateway's own reason
  * when it gave one, because a generic apology tells the user nothing about what to do next.
+ *
+ * The title is the server's own state ("Submitted", "Active", …); the colour, icon and message
+ * follow the [OrderState] it is grouped under, whose name is only a fallback for a missing state.
  */
 @Composable
 private fun StatusBanner(order: OrderDomain) {
     val color = order.state.color()
 
-    val (title, message) = when (order.state) {
+    val (fallbackTitle, message) = when (order.state) {
         OrderState.SUCCESSFUL -> "Completed" to
             "Your order has been successfully processed."
 
@@ -155,9 +159,10 @@ private fun StatusBanner(order: OrderDomain) {
         OrderState.CANCELLED -> "Order Cancelled" to
             order.reason.ifBlank { "This order was cancelled and no money was debited." }
 
-        OrderState.UNKNOWN -> order.stateLabel.ifBlank { "Order placed" } to
+        OrderState.UNKNOWN -> "Order placed" to
             "We'll update this as soon as the exchange confirms your order."
     }
+    val title = formatStateLabel(order.stateLabel).ifBlank { fallbackTitle }
 
     val icon = when (order.state) {
         OrderState.SUCCESSFUL -> Res.drawable.check_circle_outline_icon

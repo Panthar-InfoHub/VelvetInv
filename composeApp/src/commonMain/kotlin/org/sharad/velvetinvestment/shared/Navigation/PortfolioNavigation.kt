@@ -3,6 +3,11 @@ package org.sharad.velvetinvestment.shared.Navigation
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import org.sharad.velvetinvestment.features.core.domain.models.PurchaseMode
+import org.sharad.velvetinvestment.features.portfolio.domain.models.FolioFundDomain
+import org.sharad.velvetinvestment.utils.SnackBarController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -30,9 +35,10 @@ import org.sharad.velvetinvestment.utils.trimDoubleTo
 /*
  * Portfolio flows, after JN's MainAppNavigation:
  *
- *   Portfolio row → FundFolios (one card per folio; skipped for a single folio) → SIPPortfolioDetails
+ *   Portfolio row → FundFolios (one card per folio, always) → SIPPortfolioDetails
  *                                 → Redeem → RedeemOtp → back to the tabs
  *                                 ↘ cancel SIP (reason sheet on the screen)
+ *                 FundFolios "Invest More" → FundPurchase, topping up that folio
  *   Active SIP row → SIPPortfolioDetails for the SIP's own folio
  *   FD row → FDPortfolioDetailsScreen (↔ FD web view)
  *
@@ -95,6 +101,7 @@ fun MutualFundPortfolioDomain.toFundFoliosRoute() = Route.FundFolios(
     category = category,
     isSip = isSip,
     imgUrl = icon,
+    folio = actualFolio.ifBlank { folio },
     // A row the server sent without its folio breakdown is still one folio: itself.
     foliosJson = routeJson.encodeToString(
         folios.ifEmpty {
@@ -115,33 +122,6 @@ fun MutualFundPortfolioDomain.toFundFoliosRoute() = Route.FundFolios(
 fun Route.FundFolios.folios(): List<HoldingFolioDomain> =
     runCatching { routeJson.decodeFromString<List<HoldingFolioDomain>>(foliosJson) }
         .getOrDefault(emptyList())
-
-/**
- * One folio of a fund as the order-details route. The screen reads the folio itself; these are
- * only the figures it falls back on if the folio call has none.
- */
-fun HoldingFolioDomain.toOrderDetailsRoute(fund: Route.FundFolios) = Route.SIPPortfolioDetails(
-    id = 0,
-    holdingId = holdingId,
-    title = fund.title,
-    category = fund.category,
-    amount = amount,
-    isSip = fund.isSip,
-    startDate = "",
-    returnPercentage = "",
-    returnAmount = currentValue - amount,
-    xirr = "",
-    currentNav = 0.0,
-    avgNav = 0.0,
-    folio = folioNumber,
-    balanceUnits = units,
-    img_url = fund.imgUrl,
-    orderId = "",
-    actualFolio = folioNumber,
-    currentValue = currentValue,
-    status = if (fund.isSip) "ACTIVE" else "COMPLETED",
-    redeemableUnits = redeemableUnits
-)
 
 /** A loaded folio as the order-details route; the screen reads the folio again for itself. */
 fun FundFolioItem.toOrderDetailsRoute() = Route.SIPPortfolioDetails(
@@ -169,15 +149,6 @@ fun FundFolioItem.toOrderDetailsRoute() = Route.SIPPortfolioDetails(
 )
 
 /**
- * Where a portfolio fund row leads: its folio listing, or — with only one folio, where a listing
- * would be a single card — that folio's order details directly.
- */
-fun MutualFundPortfolioDomain.toFundRowRoute(): Any {
-    val foliosRoute = toFundFoliosRoute()
-    return foliosRoute.folios().singleOrNull()?.toOrderDetailsRoute(foliosRoute) ?: foliosRoute
-}
-
-/**
  * The redeem screen for what the order details show: only the redeemable units, and the value in
  * proportion to them, so locked-in units are neither offered nor counted in the amount.
  */
@@ -192,6 +163,31 @@ private fun Route.SIPPortfolioDetails.toRedeemRoute(): Route.Redeem {
         availableUnits = units,
         currentValue = redeemableValue,
         isSip = isSip
+    )
+}
+
+/**
+ * A folio's holding as the buy screen, topping [folioNumber] — the listing's overall folio, which
+ * every fund on it shares — up. The holding supplies the rest; null when the folio call left out
+ * the ISIN (every purchase call is keyed on it) or there is no folio at all. Opens on the
+ * holding's own mode: its SIP's frequency, else a one-time buy.
+ */
+fun FolioFundDomain.toTopUpPurchaseRoute(folioNumber: String): Route.FundPurchase? {
+    val isin = schemeId.takeIf { it.isNotBlank() } ?: return null
+    val folioNumber = folioNumber.ifBlank { actualFolio.ifBlank { folio } }
+        .takeIf { it.isNotBlank() } ?: return null
+    val mode = when {
+        !isSip -> PurchaseMode.ONE_TIME
+        frequency.equals(PurchaseMode.DAILY.frequency, ignoreCase = true) -> PurchaseMode.DAILY
+        else -> PurchaseMode.MONTHLY
+    }
+    return Route.FundPurchase(
+        mfProductId = id,
+        isin = isin,
+        fundName = title,
+        fundSubtitle = category,
+        purchaseMode = mode.name,
+        folioNumber = folioNumber
     )
 }
 
@@ -303,6 +299,7 @@ fun NavGraphBuilder.portfolioDestinations(navController: NavHostController) {
     composable<Route.FundFolios> {
         val route = it.toRoute<Route.FundFolios>()
         val folios = remember(route) { route.folios() }
+        val scope = rememberCoroutineScope()
         FundFoliosScreen(
             title = route.title,
             folios = folios,
@@ -310,6 +307,16 @@ fun NavGraphBuilder.portfolioDestinations(navController: NavHostController) {
             onFolioClick = { item ->
                 navController.navigate(item.toOrderDetailsRoute()) {
                     launchSingleTop = true
+                }
+            },
+            onInvestMoreClick = { item ->
+                val purchase = item.fund.toTopUpPurchaseRoute(folioNumber = route.folio)
+                if (purchase == null) {
+                    scope.launch { SnackBarController.showError("Unable to top up this fund right now") }
+                } else {
+                    navController.navigate(purchase) {
+                        launchSingleTop = true
+                    }
                 }
             }
         )

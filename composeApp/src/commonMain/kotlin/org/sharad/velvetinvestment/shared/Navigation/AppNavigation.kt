@@ -252,10 +252,10 @@ fun AppNavigation(
                             launchSingleTop = true
                         }
                     },
-                    // A fund row is several folios combined; the user picks one first, unless
-                    // there is only the one.
+                    // A fund row is several folios combined; the folio listing always opens first,
+                    // since that is where a folio is topped up from.
                     navigateToFundFolios = { holding ->
-                        navController.navigate(holding.toFundRowRoute()) {
+                        navController.navigate(holding.toFundFoliosRoute()) {
                             launchSingleTop = true
                         }
                     },

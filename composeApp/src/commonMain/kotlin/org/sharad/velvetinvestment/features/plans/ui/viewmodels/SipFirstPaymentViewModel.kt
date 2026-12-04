@@ -9,14 +9,21 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.sharad.velvetinvestment.features.core.domain.models.PurchaseMode
+import org.sharad.velvetinvestment.features.plans.domain.usecases.GetFirstInstallmentPaymentUseCase
 import org.sharad.velvetinvestment.features.plans.domain.usecases.GetMfPurchaseUseCase
+import org.sharad.velvetinvestment.utils.networking.NetworkResponse
 
 /**
  * What the OTP screen hands on when a confirmed SIP takes its first installment now. The display
  * fields are already resolved, so the success screen shows exactly what the OTP screen would have.
  */
 data class SipFirstPaymentHandoff(
-    /** The first installment's gateway order id (`mfp_…`), polled on `GET /mf/purchase/{id}`. */
+    /** The SIP's gateway id (`mfpp_…`); the first-installment fallback is keyed on it. */
+    val planId: String,
+    /**
+     * The first installment's gateway order id (`mfp_…`), polled on `GET /mf/purchase/{id}`.
+     * Blank, like [paymentUrl], when the confirmation left it out.
+     */
     val orderId: String,
     val paymentUrl: String,
     val mode: PurchaseMode,
@@ -48,10 +55,14 @@ sealed interface SipFirstPaymentEffect {
  *
  * The SIP is already confirmed by the time this screen opens, so nothing here goes back to the
  * OTP. A wait that runs out offers Check Status, which only reads the order again.
+ *
+ * When the confirmation came back without the order or its payment link, they are fetched once
+ * more from `first-installment-payment` before the screen gives up on the payment.
  */
 class SipFirstPaymentViewModel(
     private val handoff: SipFirstPaymentHandoff,
-    private val getMfPurchase: GetMfPurchaseUseCase
+    private val getMfPurchase: GetMfPurchaseUseCase,
+    private val getFirstInstallmentPayment: GetFirstInstallmentPaymentUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -62,14 +73,28 @@ class SipFirstPaymentViewModel(
     private val _effect = Channel<SipFirstPaymentEffect>()
     val effect = _effect.receiveAsFlow()
 
+    /** The order being paid; filled in by the fallback when the confirmation had none. */
+    private var orderId: String = handoff.orderId
+
     init {
-        if (handoff.orderId.isBlank() || handoff.paymentUrl.isBlank()) {
-            // The server always sends both when it asks for the first installment, so this is
-            // only a fallback. Without them the installment can neither be paid nor checked.
-            fail(PAYMENT_UNAVAILABLE_MESSAGE)
-        } else {
-            viewModelScope.launch {
-                _effect.send(SipFirstPaymentEffect.OpenPayment(handoff.paymentUrl))
+        viewModelScope.launch {
+            var paymentUrl = handoff.paymentUrl
+
+            if (orderId.isBlank() || paymentUrl.isBlank()) {
+                // The confirmation asked for the first installment but left out its order or
+                // payment link, so fetch them from the plan.
+                val fetched = getFirstInstallmentPayment(handoff.planId)
+                if (fetched is NetworkResponse.Success) {
+                    fetched.data.order?.id?.takeIf { orderId.isBlank() }?.let { orderId = it }
+                    fetched.data.paymentUrl?.let { paymentUrl = it }
+                }
+            }
+
+            if (orderId.isBlank() || paymentUrl.isBlank()) {
+                // Without both the installment can neither be paid nor checked.
+                fail(PAYMENT_UNAVAILABLE_MESSAGE)
+            } else {
+                _effect.send(SipFirstPaymentEffect.OpenPayment(paymentUrl))
             }
         }
     }
@@ -87,14 +112,14 @@ class SipFirstPaymentViewModel(
     }
 
     private fun checkPayment() {
-        if (handoff.orderId.isBlank()) return
+        if (orderId.isBlank()) return
 
         _uiState.update {
             it.copy(stage = SipSetupStage.CONFIRMING_PAYMENT, error = null, canCheckStatus = false)
         }
 
         viewModelScope.launch {
-            when (val outcome = awaitPurchasePayment(getMfPurchase, handoff.orderId)) {
+            when (val outcome = awaitPurchasePayment(getMfPurchase, orderId)) {
                 is PurchasePaymentOutcome.Paid -> _effect.send(
                     SipFirstPaymentEffect.PurchaseConfirmed(
                         mode = handoff.mode,

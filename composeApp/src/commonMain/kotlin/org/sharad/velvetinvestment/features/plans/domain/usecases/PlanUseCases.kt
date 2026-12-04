@@ -1,5 +1,6 @@
 package org.sharad.velvetinvestment.features.plans.domain.usecases
 
+import org.sharad.velvetinvestment.features.plans.domain.model.FirstInstallmentPayment
 import org.sharad.velvetinvestment.features.plans.domain.model.MandateOption
 import org.sharad.velvetinvestment.features.plans.domain.model.MfPurchase
 import org.sharad.velvetinvestment.features.plans.domain.model.MfPurchaseConfirmation
@@ -42,6 +43,17 @@ class VerifyPurchasePlanOtpUseCase(
         otp: String
     ): NetworkResponse<PurchasePlanConfirmation, ErrorDomain> {
         return plansRepo.verifyPurchasePlanOtp(planId, otp)
+    }
+}
+
+/** The fallback that fetches a confirmed SIP's first-installment order and payment link again. */
+class GetFirstInstallmentPaymentUseCase(
+    private val plansRepo: PlansRepo
+) {
+    suspend operator fun invoke(
+        planId: String
+    ): NetworkResponse<FirstInstallmentPayment, ErrorDomain> {
+        return plansRepo.getFirstInstallmentPayment(planId)
     }
 }
 

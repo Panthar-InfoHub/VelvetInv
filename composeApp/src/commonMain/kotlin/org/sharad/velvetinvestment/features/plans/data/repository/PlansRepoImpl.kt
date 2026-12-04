@@ -12,6 +12,7 @@ import org.sharad.velvetinvestment.features.plans.data.model.CreateMfPurchaseRes
 import org.sharad.velvetinvestment.features.plans.data.model.CreateMonthlySipPlanBody
 import org.sharad.velvetinvestment.features.plans.data.model.ConfirmPurchasePlanResponseDto
 import org.sharad.velvetinvestment.features.plans.data.model.CreatePurchasePlanResponseDto
+import org.sharad.velvetinvestment.features.plans.data.model.FirstInstallmentPaymentResponseDto
 import org.sharad.velvetinvestment.features.plans.data.model.MandateListResponseDto
 import org.sharad.velvetinvestment.features.plans.data.model.MfPurchaseResponseDto
 import org.sharad.velvetinvestment.features.plans.data.model.PurchasePlanListResponseDto
@@ -19,6 +20,7 @@ import org.sharad.velvetinvestment.features.plans.data.model.PurchasePlanRespons
 import org.sharad.velvetinvestment.features.plans.data.model.SchemePlanResponseDto
 import org.sharad.velvetinvestment.features.plans.data.model.VerifyOtpBody
 import org.sharad.velvetinvestment.features.plans.data.model.toDomain
+import org.sharad.velvetinvestment.features.plans.domain.model.FirstInstallmentPayment
 import org.sharad.velvetinvestment.features.plans.domain.model.MandateOption
 import org.sharad.velvetinvestment.features.plans.domain.model.MfPurchase
 import org.sharad.velvetinvestment.features.plans.domain.model.MfPurchaseConfirmation
@@ -131,6 +133,19 @@ class PlansRepoImpl(
         }
     }
 
+    override suspend fun getFirstInstallmentPayment(
+        planId: String
+    ): NetworkResponse<FirstInstallmentPayment, ErrorDomain> {
+        val response = safeRequest<FirstInstallmentPaymentResponseDto> {
+            client.post(getUrl("/mf/purchase-plan/$planId/first-installment-payment"))
+        }
+
+        return when (response) {
+            is NetworkResponse.Error -> NetworkResponse.Error(response.error)
+            is NetworkResponse.Success -> NetworkResponse.Success(response.data.toDomain())
+        }
+    }
+
     /**
      * The daily and monthly bodies differ in shape, not just in value: a daily SIP has no debit
      * day, and sending `installment_day: null` is not the same as leaving it out.
@@ -162,7 +177,8 @@ class PlansRepoImpl(
                             mf_product_id = mfProductId,
                             amount = amount,
                             frequency = frequency,
-                            mandate_id = mandateId
+                            mandate_id = mandateId,
+                            folio_number = folioNumber
                         )
                     )
                 }

@@ -59,3 +59,12 @@ data class PurchasePlanConfirmation(
     val firstInstallment: MfPurchase?,
     val paymentUrl: String?
 )
+
+/**
+ * The first installment's order and payment link, fetched again when the confirmation came back
+ * without them. Either can still be missing, and the caller treats that as unavailable.
+ */
+data class FirstInstallmentPayment(
+    val order: MfPurchase?,
+    val paymentUrl: String?
+)

@@ -34,8 +34,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import org.sharad.velvetinvestment.GlobalConstants
 import org.sharad.velvetinvestment.features.webview.WebViewState
 import org.sharad.velvetinvestment.utils.deeplink.ExternalAppUrl
+
+// Debug logging for the web view, switched by GlobalConstants.LOGGING. Filter Logcat on "WEB".
+private fun webLogD(tag: String, message: String) {
+    if (GlobalConstants.LOGGING) Log.d(tag, message)
+}
+
+private fun webLogE(tag: String, message: String) {
+    if (GlobalConstants.LOGGING) Log.e(tag, message)
+}
+
+private fun logCurrentUrl(source: String, url: String) {
+    webLogD("WEB-URL", "Current URL ($source): $url")
+}
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -57,6 +71,7 @@ actual fun PlatformWebView(
      */
     fun WebView?.reportUrl(url: String?) {
         if (url.isNullOrBlank()) return
+        logCurrentUrl("request", url)
         if (this == null) currentOnUrlChanged(url) else post { currentOnUrlChanged(url) }
     }
 
@@ -80,7 +95,7 @@ actual fun PlatformWebView(
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
-        Log.d("WEB-PERMISSION", "user answered: $results")
+        webLogD("WEB-PERMISSION", "user answered: $results")
         pendingPageGrant?.invoke(results)
         pendingPageGrant = null
     }
@@ -131,7 +146,7 @@ actual fun PlatformWebView(
                 mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             }
 
-            Log.d(
+            webLogD(
                 "WEB-UA",
                 settings.userAgentString
             )
@@ -146,7 +161,7 @@ actual fun PlatformWebView(
                     request: WebResourceRequest?
                 ): WebResourceResponse? {
 
-                    Log.d(
+                    webLogD(
                         "WEB-REQUEST",
                         """
         URL: ${request?.url}
@@ -172,7 +187,7 @@ actual fun PlatformWebView(
                     errorResponse: WebResourceResponse?
                 ) {
 
-                    Log.e(
+                    webLogE(
                         "WEB-HTTP",
                         """
         URL: ${request?.url}
@@ -190,7 +205,7 @@ actual fun PlatformWebView(
                     error: WebResourceError?
                 ) {
 
-                    Log.e(
+                    webLogE(
                         "WEB-ERROR",
                         """
         URL: ${request?.url}
@@ -215,7 +230,7 @@ actual fun PlatformWebView(
                 ) {
                     super.onPageStarted(view, url, favicon)
 
-                    Log.d("WEB", "Started : $url")
+                    webLogD("WEB", "Started : $url")
 
                     // WebView can still announce an app link it was told not to load. It is not a
                     // page, so it must never become the current URL — the loader below would
@@ -227,6 +242,7 @@ actual fun PlatformWebView(
 
                     url?.let {
                         state.currentUrl = it
+                        logCurrentUrl("started", it)
                         onUrlChanged(it)
                     }
                 }
@@ -241,7 +257,7 @@ actual fun PlatformWebView(
                     // on load) is still reported here. Recording it as the current URL is what
                     // made the loader reload it and land on the error page.
                     if (ExternalAppUrl.isExternalAppUrl(url)) {
-                        Log.d("WEB", "Ignored finish of app link : $url")
+                        webLogD("WEB", "Ignored finish of app link : $url")
                         return
                     }
 
@@ -288,18 +304,19 @@ actual fun PlatformWebView(
 
                     CookieManager.getInstance().flush()
 
-                    Log.d(
+                    webLogD(
                         "WEB-COOKIE",
                         CookieManager.getInstance().getCookie(url ?: "").orEmpty()
                     )
 
-                    Log.d("WEB", "Finished : $url")
+                    webLogD("WEB", "Finished : $url")
 
                     state.isLoading = false
                     state.canGoBack = view?.canGoBack() ?: false
 
                     url?.let {
                         state.currentUrl = it
+                        logCurrentUrl("finished", it)
                         onUrlChanged(it)
                     }
                 }
@@ -308,7 +325,7 @@ actual fun PlatformWebView(
                     view: WebView?,
                     request: WebResourceRequest?
                 ): Boolean {
-                    Log.d("WEB", "Loading : ${request?.url}")
+                    webLogD("WEB", "Loading : ${request?.url}")
 
                     // Checked for every frame, not just the main one: a payment widget living in
                     // an iframe links to the UPI apps from there.
@@ -330,7 +347,7 @@ actual fun PlatformWebView(
                     consoleMessage: ConsoleMessage
                 ): Boolean {
 
-                    Log.d(
+                    webLogD(
                         "WEB-CONSOLE",
                         """
         ${consoleMessage.messageLevel()}
@@ -351,20 +368,20 @@ actual fun PlatformWebView(
                         PermissionRequest.RESOURCE_AUDIO_CAPTURE to Manifest.permission.RECORD_AUDIO
                     )
                     val wanted = request.resources.filter { it in resourceToPermission }
-                    Log.d("WEB-PERMISSION", "${request.origin} asks for ${request.resources.toList()}")
+                    webLogD("WEB-PERMISSION", "${request.origin} asks for ${request.resources.toList()}")
                     if (wanted.isEmpty()) {
                         request.deny()
                         return
                     }
                     withAppPermissions(wanted.map { resourceToPermission.getValue(it) }) { result ->
                         val granted = wanted.filter { result[resourceToPermission.getValue(it)] == true }
-                        Log.d("WEB-PERMISSION", "granting page $granted")
+                        webLogD("WEB-PERMISSION", "granting page $granted")
                         if (granted.isEmpty()) request.deny() else request.grant(granted.toTypedArray())
                     }
                 }
 
                 override fun onPermissionRequestCanceled(request: PermissionRequest) {
-                    Log.d("WEB-PERMISSION", "page cancelled ${request.resources.toList()}")
+                    webLogD("WEB-PERMISSION", "page cancelled ${request.resources.toList()}")
                     pendingPageGrant = null
                 }
 
@@ -380,7 +397,7 @@ actual fun PlatformWebView(
                         )
                     ) { result ->
                         val allowed = result.values.any { it }
-                        Log.d("WEB-PERMISSION", "geolocation for $origin: $allowed")
+                        webLogD("WEB-PERMISSION", "geolocation for $origin: $allowed")
                         callback.invoke(origin, allowed, false)
                     }
                 }
@@ -393,7 +410,7 @@ actual fun PlatformWebView(
                     resultMsg: Message?
                 ): Boolean {
 
-                    Log.d("ANDWEB", "onCreateWindow()")
+                    webLogD("ANDWEB", "onCreateWindow()")
 
                     val transport =
                         resultMsg?.obj as? WebView.WebViewTransport ?: return false
@@ -451,7 +468,7 @@ actual fun PlatformWebView(
     webView.settings.userAgentString =
         "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Mobile Safari/537.36"
 
-    Log.d("UA", webView.settings.userAgentString)
+    webLogD("UA", webView.settings.userAgentString)
 
     DisposableEffect(webView) {
         onDispose {
